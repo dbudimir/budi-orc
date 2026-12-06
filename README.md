@@ -1,6 +1,6 @@
-# bud-orc
+# budi-orc
 
-**bud-orc** (budi orchestrator) — a multi-model coding setup on OpenCode + OpenRouter.
+**budi-orc** (budi orchestrator) — a multi-model coding setup on OpenCode + OpenRouter.
 Cheap models scout, frontier models plan and design, a workhorse model executes.
 Built to stretch a $200 metered budget without dumbing down the work.
 

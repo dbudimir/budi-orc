@@ -1,6 +1,6 @@
-# bud-orc — Plan of Action
+# budi-orc — Plan of Action
 
-**bud-orc** (budi orchestrator) is a multi-model coding setup on **OpenCode + OpenRouter**:
+**budi-orc** (budi orchestrator) is a multi-model coding setup on **OpenCode + OpenRouter**:
 cheap models do the legwork, frontier models do the thinking, a workhorse model does the building.
 The goal is token efficiency on a **$200 metered budget** (separate from any flat-rate plan)
 *without* giving up the ability to make good stuff.
@@ -52,9 +52,11 @@ its price table from this check.
 Executor's completion report gains token count and estimated cost. Keep a per-task log.
 **Metric that matters: cost per merged PR** (plus rework count), not cost per session.
 
-### 3. Cut the routing tax
+### 3. Cut the routing tax — DECIDED: rules + Jev
 The orchestrator's LLM classification + proposal + approval pause is paid on every prompt,
-including trivial ones. Options, not yet decided (see Open Questions):
+including trivial ones. **Decision (Dec 6, 2026): option A + B** — deterministic rules for
+the obvious cases, Jev for the ambiguous ones, the LLM orchestrator as fallback only.
+Option C remains available as a complement inside roles. The options as considered:
 
 - **A. Deterministic fast paths (plugin/rules).** `@agent` mentions, obvious small edits,
   and question-shaped prompts route with zero LLM calls. Reserve `ask` approvals for
@@ -79,8 +81,8 @@ including trivial ones. Options, not yet decided (see Open Questions):
   Simpler (no extra vendor), but it selects *models*, not agent workflows — it would
   complement role pinning inside an agent, not replace the orchestrator's delegation.
 
-Recommendation to test in the refining round: **A + B** — rules for the obvious cases,
-Jev for the ambiguous ones, LLM orchestrator as fallback only.
+Implementation starts with the plugin skeleton: rules first, the Jev call behind a
+confidence threshold, orchestrator fallback on error or low confidence.
 
 ### 4. Add the visual loop
 For UI routes, the executor starts the dev server and screenshots the result
@@ -100,10 +102,47 @@ Drop the "don't pause" rule. Prefer the longer Anthropic cache TTL where OpenRou
 offers it. Keep: sticky model within a phase, switch only at clean boundaries
 (post-`/compact` or fresh session), briefs not transcripts at handoffs.
 
+## Where else Jev can be leveraged
+
+Jev's pattern — a fast, cheap, closed-set decision with probabilities, where code keeps
+the final say — fits several other points in this pipeline. Candidates, roughly in order
+of expected value:
+
+1. **Tool-catalog pruning (build alongside routing).** Send only the tool schemas a turn
+   needs; schemas are resent on every call, so the saving compounds across a session.
+   (SuperQode's OpenCode eval is the precedent — see item 3.)
+2. **Escalation calls.** Replace the executor's fixed "two failures, then stop" rule with
+   a Jev choice over the failure's features: retry, escalate to planner, or switch model
+   tier. The fixed rule stays as the fallback.
+3. **Tier selection inside a role.** Executor tasks vary in difficulty; Jev can pick
+   workhorse vs. budget tier per task — the TrueFoundry simple/medium/complex pattern,
+   one level down.
+4. **Compaction timing.** Instead of a fixed context-% threshold, Jev scores whether the
+   session is worth compacting now, at the next clean boundary, or not yet.
+5. **Verification triage.** Given the diff's shape, choose: targeted tests, full suite,
+   or tests + type-check + lint. Spend verification tokens where the risk is.
+6. **Plan quality gate.** Jev scores the planner's spec for completeness (files named,
+   types pinned, verification steps present) before the executor burns tokens on it;
+   a low score sends it back with the gaps listed.
+7. **Parallel workstream fan-out.** For multi-part tasks, Jev answers the triage
+   questions in one fan-out request: which subtasks are independent, which conflict on
+   the same files, what order to run them. (The jev-router MCP project is a working
+   example of this pattern.)
+8. **Budget pacing.** A score for "does this task warrant frontier spend given the
+   remaining monthly budget?" Advisory only — the hard caps in item 5 stay code-enforced.
+9. **Visual-loop triage.** Jev's Box primitive localizes regions in an image — a
+   candidate for pointing at *where* in a screenshot the layout broke, feeding the
+   designer's next iteration in item 4.
+
+Guardrails for every Jev use: closed option sets only, confidence thresholds with a
+safe default, code makes the final call, and every decision gets logged — which feeds
+item 2's instrumentation, so we can measure whether Jev's calls actually pay.
+
 ## Open questions for the refining round
 
-1. Routing tax: rules only (A), rules + Jev (A+B), or gateway auto-routing (C)?
-   Jev means a second vendor + API key (TypeSafe) — worth it?
+1. ~~Routing tax: rules only (A), rules + Jev (A+B), or gateway auto-routing (C)?~~
+   **Decided Dec 6, 2026: A + B** (rules + Jev, orchestrator as fallback). Remaining
+   sub-question: which of the "Where else Jev" candidates make the first build?
 2. Budget: what daily/session caps? BYOK (direct lab keys, $0 platform fee to $25k/mo)
    or plain OpenRouter credits (5.5% load fee, simpler)?
 3. Does the designer stay on the frontier model, or is that overkill once the visual
