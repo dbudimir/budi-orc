@@ -48,9 +48,12 @@ A script that queries the OpenRouter model API, confirms every slug referenced i
 drift surfaces as an issue instead of a broken session. Date-stamp doc 01 and generate
 its price table from this check.
 
-### 2. Instrumentation — prove the efficiency
-Executor's completion report gains token count and estimated cost. Keep a per-task log.
-**Metric that matters: cost per merged PR** (plus rework count), not cost per session.
+### 2. Instrumentation — track cost over time
+Executor's completion report gains token count and estimated cost. Keep a per-task log
+that rolls up into spend over time (per session, per week, per month) — that's the
+number that gets watched. (Decided Dec 6, 2026: no per-PR metric; the general cost
+trend is the signal. Per-task logs still matter — they're what the trend is built from,
+and they let Jev's decisions be audited against what they actually saved.)
 
 ### 3. Cut the routing tax — DECIDED: rules + Jev
 The orchestrator's LLM classification + proposal + approval pause is paid on every prompt,
@@ -84,14 +87,25 @@ Option C remains available as a complement inside roles. The options as consider
 Implementation starts with the plugin skeleton: rules first, the Jev call behind a
 confidence threshold, orchestrator fallback on error or low confidence.
 
-### 4. Add the visual loop
-For UI routes, the executor starts the dev server and screenshots the result
-(Playwright); screenshots go in its report, and the designer iterates from them.
-Spec → implement → *look* → tweak.
+### 4. Add the visual loop — designer stays frontier, loop is user-controlled
+The designer stays on the frontier model (decided Dec 6, 2026). For UI routes, the
+executor starts the dev server and screenshots the result (Playwright); screenshots go
+in its report, and the designer iterates from them. Spec → implement → *look* → tweak.
 
-### 5. Budget guardrails
-Per-key spend limits on the OpenRouter side and a documented daily cap. The
-two-failure escalation rule limits loops; a hard ceiling limits damage.
+But not every UI task needs the loop, and the user controls when it runs:
+- **Explicit instruction wins.** "With visuals" / "no visuals" in the prompt (or an
+  equivalent flag) forces the loop on or off for that task.
+- **Default:** on for designer routes, off for everything else.
+- **Jev may recommend** flipping the default for a given task, but a recommendation
+  never overrides an explicit instruction — and the route proposal shows which way
+  the loop is set before work starts.
+
+### 5. Budget guardrails — monthly only
+Budget is **$200/month on OpenRouter credits**, which roll over (up to a year), so an
+unspent month isn't lost. Decided Dec 6, 2026: **monthly cap only, no daily cap** — a
+heavy building day is fine as long as the month holds. Enforcement: a per-key monthly
+spend limit on the OpenRouter side, checked against item 2's cost log. The two-failure
+escalation rule still limits loops within a task.
 
 ### 6. Fallback chains
 Configure a fallback model per agent (OpenRouter supports this) so a deprecated or
@@ -143,14 +157,14 @@ item 2's instrumentation, so we can measure whether Jev's calls actually pay.
 1. ~~Routing tax: rules only (A), rules + Jev (A+B), or gateway auto-routing (C)?~~
    **Decided Dec 6, 2026: A + B** (rules + Jev, orchestrator as fallback). Remaining
    sub-question: which of the "Where else Jev" candidates make the first build?
-2. Budget: what daily/session caps? BYOK (direct lab keys, $0 platform fee to $25k/mo)
-   or plain OpenRouter credits (5.5% load fee, simpler)?
-3. Does the designer stay on the frontier model, or is that overkill once the visual
-   loop exists?
-4. Repo visibility: private now; public later for CLI-Hub publishing (like budi-kit
-   issue #2's direction)?
-5. Success bar: what cost-per-merged-PR number makes this worth keeping vs. a plain
-   single-model setup?
+2. ~~Budget: what daily/session caps? BYOK or credits?~~ **Decided Dec 6, 2026:**
+   OpenRouter credits, $200/month, monthly cap only — no daily cap; credits roll over.
+3. ~~Does the designer stay on the frontier model?~~ **Decided Dec 6, 2026:** yes,
+   designer stays frontier. The visual loop is user-controlled per task (see item 4).
+4. ~~Repo visibility: private or public?~~ **Decided Dec 6, 2026:** public — nothing
+   sensitive in the kit, and it keeps the CLI-Hub publishing path open.
+5. ~~Success bar: what cost-per-merged-PR number?~~ **Decided Dec 6, 2026:** no per-PR
+   metric. Success is judged on general cost over time (see item 2).
 
 ## Working method
 
