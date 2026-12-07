@@ -118,7 +118,7 @@ and its status; subtask files repeat the warnings that apply to them.
 | W11 | Verification failure path is undesigned — the flow assumes verification passes | Medium | Backlog | Backlogged, consciously |
 | W12 | Mid-flight steering (prompt arriving while a task executes) is unhandled | Medium | Backlog | Backlogged, consciously |
 | W13 | Shadow mode has no numeric promotion criteria yet | Low | Backlog (eval set) | Promotion stays a judgment call until then |
-| W14 | Jev console access (open signup vs. waitlist) unconfirmed from public docs | Medium | 00a | Resolves at signup; blocker for 00/05–08 if gated |
+| W14 | ~~Jev console access (open signup vs. waitlist) unconfirmed~~ | Medium | 00a | **Resolved (Dec 7, 2026):** Jev runs via OpenRouter (decision 17) — no TypeSafe account needed; signups are open anyway. New exposure: the OpenRouter Decisions endpoint is an alpha path — treat as a moving part |
 | W15 | Scout briefs are trusted input downstream — prompt injection via codebase content | Low | Backlog (deep) | Explicitly not a priority (user, Dec 7) |
 
 ## What data goes where
@@ -129,7 +129,7 @@ isn't here, it doesn't happen.
 | Destination | What it receives | What it never receives |
 | :--- | :--- | :--- |
 | **OpenRouter** (→ the pinned model's provider) | The prompt and session context for the agent doing the work — this is the work itself, unavoidable and intended | Other agents' full transcripts (only briefs/specs cross phases) |
-| **TypeSafe (Jev)** | Minimized decision packets: the last message (truncated), route/option descriptions, the active task's *brief*, structured signals (files in play, task status, diff shape) | The full transcript, file contents, the codebase |
+| **TypeSafe (Jev), via OpenRouter** | Minimized decision packets: the last message (truncated), route/option descriptions, the active task's *brief*, structured signals (files in play, task status, diff shape) | The full transcript, file contents, the codebase |
 | **Local only** | API keys (Jev + OpenRouter), session state, decision logs, cache measurements | — (keys never enter this repo; logs stay on the user's machine) |
 
 Designs borrowed from the reference implementations are recorded in
@@ -146,16 +146,17 @@ subtask progress. Values: `Not started` / `In progress` / `Done` /
 `Blocked — <reason>`. Update the row in the same commit that changes a
 subtask's state.
 
-**Prerequisites are subtasks 00a–00c:** a Jev account (decisions), an
+**Prerequisites are subtasks 00a–00c:** Jev access via OpenRouter (00a,
+which itself depends on the OpenRouter account), an
 OpenCode V2 install (the harness), and an **OpenRouter account — the
 primary and only model gateway**: every agent's pinned model is called
 through OpenRouter, and there are no direct provider integrations in this
-design. Both account signups are user steps; neither key ever enters this
-repo.
+design. There is now exactly **one** signup (OpenRouter, a user step) and
+one key; it never enters this repo.
 
 | # | Subtask | Depends on | Status | Test in one line |
 | :-- | :--- | :--- | :--- | :--- |
-| 00a | [Jev account setup](initial-build/00a-jev-account-setup.md) | — (user signup) | Blocked — user signup | Live Jev Choice call prints choice + probabilities; no key in repo |
+| 00a | [Jev access via OpenRouter](initial-build/00a-jev-account-setup.md) | 00c | Not started | Live Jev Choice call via the OpenRouter Decisions endpoint prints choice + probabilities + cost; no key in repo |
 | 00b | [OpenCode V2 setup](initial-build/00b-opencode-v2-setup.md) | — | Not started | Pinned version; hello-world plugin loads and logs |
 | 00c | [OpenRouter account setup](initial-build/00c-openrouter-account-setup.md) | — (user signup) | Blocked — user signup | Trivial prompt completes via OpenRouter; tier slugs visible to the account |
 | 00 | [Feasibility spike](initial-build/00-feasibility-spike.md) | 00a, 00b, 00c | Not started | Five demonstrations, pass/fail each |

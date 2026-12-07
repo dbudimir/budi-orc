@@ -8,6 +8,10 @@ A script that queries the OpenRouter model API, confirms every slug
 referenced in `config/` exists, and pulls current pricing. Run it in CI on
 a schedule so slug/price drift surfaces as an issue instead of a broken
 session. Date-stamp doc 01 and generate its price table from this check.
+**Jev caveat:** decision models are hidden from the default catalog
+listing — the script must also query
+`GET /api/v1/models?output_modalities=decisions` or it will report the
+pinned Jev slug (`typesafe/jev-1.14`) as missing.
 
 ## Test / done when
 
