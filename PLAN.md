@@ -83,17 +83,39 @@ Implementation starts with the plugin skeleton: rules first, the Jev call behind
 confidence threshold, orchestrator fallback on error or low confidence.
 
 ### 3. Model families per tier — user-pinned, never price-sorted
-Each level of work is pinned to a chosen model family and model, set in config:
+Work is organized into three capability tiers — **small, medium, large** — and every
+family offers a model at each size. Each tier is pinned to one *active* model in config,
+with a *pool* of comparable models it can be swapped through at any time.
 
-| Tier | Roles | Family / model |
-| :--- | :--- | :--- |
-| Scout | scout | *(to pin — budget family, e.g. DeepSeek)* |
-| Workhorse | executor | *(to pin — e.g. Anthropic or OpenAI)* |
-| Frontier | planner, designer | *(to pin — e.g. Anthropic)* |
+**Family proposals** (slugs provisional until the verify script, item 1, confirms them
+against the live catalog):
+
+| Family | Small (scout) | Medium (workhorse) | Large (frontier) |
+| :--- | :--- | :--- | :--- |
+| Claude | Haiku 5.5 | Sonnet 5.5 | Opus 5.5 |
+| OpenAI | GPT-6 Luna | GPT-6.1/6.2 Sol | GPT-6.2 |
+| Google | *(flash-class, to confirm)* | Gemini 4 Hydrogen | Gemini 4 Neon |
+| DeepSeek / open | DeepSeek V4.1 Flash | open-model pool | — |
+
+**Starting pins:** Claude at all three tiers — Haiku scouts, Sonnet executes, Opus plans
+and designs (the kit's original shape, with Haiku taking the scout seat). The other
+families form the rotation pools.
+
+**Mix and match (a requirement, not an afterthought):**
+- Each tier in config is `{ active: <slug>, pool: [<comparable slugs>] }`. Cycling a
+  tier to another model in its pool — Sonnet → Sol → Hydrogen at workhorse, or DeepSeek
+  Flash at scout — is a one-line change to `active`.
+- Pools hold only *comparable* models (same capability class), so a swap never silently
+  changes what a tier can do.
+- The router (rules + Jev) chooses the **tier**, never the model. Which model fills a
+  tier is the user's call, changed only by editing config — deliberately, never
+  automatically, never by price.
+- Swaps take effect at a clean boundary (new session or post-`/compact`), per the cache
+  rules in item 5 — cycling mid-session would torch the prompt cache.
+- A tiny CLI wrapper (`budi-orc tier workhorse use openai/…`) could make cycling one
+  command later; plain config edits are enough for v1.
 
 Rules:
-- The router (rules + Jev) chooses the **tier**, never the family. The family for a tier
-  changes only by editing config — deliberately, never automatically.
 - No `openrouter/auto`, no cross-model price sorting. OpenRouter provider settings may
   prefer a provider *for the pinned model* (e.g. by latency or reliability), but the
   model itself is never substituted for a cheaper one.
@@ -192,8 +214,9 @@ executor's cost line — so we can measure whether Jev's calls actually pay.
 
 1. Which of the "Where else Jev" candidates make the first build? (Tool-catalog
    pruning is the standing suggestion.)
-2. The actual family pins for item 3: which family/model for scout, workhorse, and
-   frontier tiers?
+2. Family pins (item 3): the proposal is Claude at all three tiers to start
+   (Haiku/Sonnet/Opus), with OpenAI, Google, and DeepSeek/open models as the rotation
+   pools. Confirm the starting pins and pool membership, and Google's small-tier model.
 
 ## Working method
 
