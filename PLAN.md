@@ -92,6 +92,15 @@ platform already has. They become settings, verified once during setup:
    and verification triage. The other six Jev candidates — escalation calls, tier
    selection inside a role, compaction timing, parallel fan-out, budget pacing, and
    visual-loop triage — go to the backlog.
+10. **Jev-almost-everywhere + cache discipline:** Jev's cost (~2.5¢/1,000 calls)
+    and latency (~140 ms) are non-issues (decided Dec 7, 2026 — the user is fine
+    waiting seconds on prompts that take minutes), so every non-explicit prompt
+    gets a Jev call, starting in shadow mode (rules win disagreements, all
+    logged) until measured accuracy earns promotion. Explicit `@agent` mentions
+    and visual flags are never consulted on. The hard constraint is the prompt
+    cache: Jev may decide on any call, but decisions are only *applied* at clean
+    boundaries — tool catalogs are chosen per phase and locked for the session,
+    in coarse bundles, serialized deterministically (initial-build.md, step 6).
 
 ## Open questions
 

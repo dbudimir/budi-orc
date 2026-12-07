@@ -21,7 +21,8 @@ good stuff.
 5. **Plan quality gate (Jev)** — spec completeness check before execution.
 6. **Verification triage (Jev)** — choose the verification level from the diff.
 7. **Visual loop** — designer routes only, user-controlled.
-8. **Cache guidance fix** — drop the bad v0 advice, keep the good rules.
+8. **Cache discipline** — Jev decisions applied only at clean boundaries;
+   per-phase locked tool catalogs; cache tokens measured in every report.
 9. **Configure, don't build** — the OpenRouter settings checklist (see root
    PLAN.md): fallback models, monthly key cap, cost-over-time from OpenRouter
    usage data, plus a one-line token + cost note in the executor's report.
@@ -52,7 +53,7 @@ flowchart TD
     E -->|"no · timeout · error"| F["LLM orchestrator (v0 agent)<br/>classifies as fallback"]
     F --> R
     R --> G["Route proposal shown:<br/>chain · tier · pinned model · visual loop on/off<br/>(approval only where configured)"]
-    G --> T["JEV — Tool-catalog pruning<br/>picks the tool schemas for the turn<br/>(repeats inside every agent call;<br/>full catalog on any doubt)"]:::jev
+    G --> T["JEV — Tool-catalog pruning<br/>picks the tool bundle once per phase,<br/>locked for that agent session<br/>(full catalog on any doubt)"]:::jev
     T --> S["Scout — DeepSeek Flash<br/>read-only, returns a brief"]
     S --> P{"Route"}
     P -->|"feature / refactor"| PL["Planner — Opus → spec"]
@@ -99,9 +100,10 @@ Step by step:
    transcript; planner/designer (Opus) turn it into a spec; executor (Sonnet)
    edits. Each agent keeps its own session and warm prompt cache; only briefs
    and specs cross the boundaries.
-7. **Inside every agent call, tool pruning applies (Jev):** Jev picks the tool
-   schemas the turn needs (protected core tools always included, selection
-   stable for the whole turn, full catalog on any doubt).
+7. **Tool pruning applies inside every agent phase (Jev):** at the start of
+   each phase Jev picks the tool bundle that phase needs (protected core tools
+   always included, full catalog on any doubt), and that selection is then
+   locked for the whole agent session — see step 6, cache discipline.
 8. **Plan quality gate (Jev).** Before the executor starts, Jev scores the
    spec for completeness — files named, types pinned, verification steps
    present. A low score sends the spec back to its author with the gaps
@@ -147,10 +149,32 @@ provisional entries left, and pricing in the docs traces to the script output.
 The plugin skeleton: deterministic rules for the obvious cases, the Jev call
 for ambiguous ones, orchestrator fallback on error or low confidence.
 
-*Done when:* `@agent` mentions, obvious small edits, and question-shaped
-prompts route with zero LLM/Jev calls; ambiguous prompts route via Jev; a Jev
-timeout/error demonstrably falls back to the LLM orchestrator; route proposals
-show chain, tier, pinned model, and visual-loop state before heavy spend.
+**Jev-almost-everywhere, adopted Dec 7, 2026.** Jev is cheap enough
+(~2.5¢/1,000 calls) and its ~140 ms latency is acceptable (prompts routinely
+take minutes to execute), so cost and latency are *not* reasons to ration Jev
+calls. The design therefore is:
+
+- **Explicit intent is never consulted on.** `@agent` mentions and explicit
+  visual flags stay rules-only — that is intent the user stated, and no model
+  gets a vote on it.
+- **Everything else gets a Jev call**, including prompts the rules could have
+  decided.
+- **Shadow mode first.** Where a rule and Jev disagree, the rule wins and the
+  disagreement is logged. Promotion out of shadow mode — Jev's answer actually
+  routing the prompt — happens only when the logs show a measured agreement /
+  accuracy rate on real prompts. That makes "Jev on every call" a data
+  decision, not a bet.
+- **Circuit breaker.** A Jev timeout or error degrades to rules / LLM
+  orchestrator; a second failure disables Jev for the rest of the session.
+  Jev being down must never make OpenCode unusable.
+- **Cache discipline governs all of it** — see step 6. A Jev decision may be
+  *made* on any call, but it may only be *applied* at a clean boundary.
+
+*Done when:* `@agent` mentions and explicit visual flags route with zero Jev
+calls; all other prompts produce a logged Jev routing decision (shadow mode);
+ambiguous prompts route via Jev; a Jev timeout/error demonstrably falls back
+to the LLM orchestrator; route proposals show chain, tier, pinned model, and
+visual-loop state before heavy spend.
 
 ### 3. Model tiers — user-pinned, never price-sorted
 
@@ -193,7 +217,7 @@ confirms them against the live catalog):
   fills a tier is the user's call, changed only by editing config —
   deliberately, never automatically, never by price.
 - Swaps take effect at a clean boundary (new session or post-`/compact`), per
-  the cache rules in step 7 — cycling mid-session would torch the prompt cache.
+  the cache rules in step 6 — cycling mid-session would torch the prompt cache.
 - No `openrouter/auto`, no cross-model price sorting. OpenRouter provider
   settings may prefer a provider *for the pinned model* (e.g. by latency or
   reliability), but the model itself is never substituted for a cheaper one.
@@ -212,8 +236,10 @@ actually pay.
 **a. Tool-catalog pruning.** Coding harnesses resend every tool schema on
 every call. Jev sends only the tools a turn needs (precedent: SuperQode's
 OpenCode eval, 10 → 6 tools, ~64% average catalogue reduction, 100%
-required-tool recall). Protected core tools are always included, the selection
-is stable for the whole turn, and any doubt means the full catalog.
+required-tool recall). Protected core tools are always included, and any
+doubt means the full catalog. **The selection is made once per phase and
+locked for that agent's session** — never re-picked per turn (see step 6,
+cache discipline).
 
 **b. Plan quality gate.** Jev scores the planner's/designer's spec for
 completeness (files named, types pinned, verification steps present) before
@@ -246,15 +272,54 @@ report, and the designer iterates from them. Spec → implement → *look* → t
 least one designer review pass over them, and an explicit "no visuals"
 instruction demonstrably skips the loop.
 
-### 6. Cache guidance fix
+### 6. Cache discipline — Jev everywhere, cache-safe
 
-Drop the "don't pause" rule (it optimized the user's thinking time for a
-5-minute cache TTL). Prefer the longer Anthropic cache TTL where OpenRouter
-offers it. Keep: sticky model within a phase, switch only at clean boundaries
-(post-`/compact` or fresh session), briefs not transcripts at handoffs.
+**The problem.** Tool definitions and the system prompt form the cached
+prompt prefix. Change either one mid-session — a different tool catalog, a
+different model — and the cache invalidates: the next call re-pays full price
+for the whole prefix. A fluttering tool selection would cost more in cache
+misses than pruning ever saves. So Jev may *decide* often, but the system may
+only *change* rarely. The rules:
 
-*Done when:* the docs/config reflect the new rules and the "don't pause"
-advice is gone everywhere it appeared.
+1. **Decide once per phase, then lock.** The tool catalog for an agent is
+   chosen when that agent's phase starts (scout / planner / designer /
+   executor) and is frozen for the life of that agent session. Jev is not
+   re-asked per turn, and its answer is not re-applied per turn.
+2. **Change only at clean boundaries.** New session, phase change,
+   post-`/compact`, or an explicit tier/model swap. Those are the moments the
+   cache is being rebuilt anyway, so a new catalog or model costs nothing extra.
+3. **Prune in coarse bundles, not individual tools.** Jev chooses from a small
+   set of tool *bundles* (e.g. files+search, shell, web, delegation) rather
+   than arbitrary per-tool subsets. Fewer distinct combinations means the same
+   prefix recurs across sessions — and recurs is what makes a cache hit.
+4. **Deterministic serialization.** The catalog is emitted in a canonical
+   order with identical formatting every time. No timestamps, no random
+   ordering, no whitespace drift — byte-identical prefixes are what get cached.
+5. **Cache the decisions themselves.** Jev's routing/pruning answers are
+   stored per session (and keyed by agent + route for reuse), so repeat turns
+   reuse the prior decision instead of re-rolling it.
+6. **A missing tool does not trigger a mid-session swap.** If an agent hits a
+   step its locked catalog can't do, it finishes or fails the turn, logs the
+   miss, and the catalog is widened at the *next boundary* — or, if the task
+   truly can't continue, the phase restarts once with the full catalog,
+   accepting a single deliberate cache rebuild rather than repeated flutter.
+7. **Sticky models, same rule.** A tier's pinned model does not change inside
+   a phase (pool swaps land at boundaries, per step 3), and briefs — not
+   transcripts — cross phase boundaries, so each phase's prefix stays small
+   and stable.
+8. **Measure it.** The executor's report logs cache read/write tokens per
+   phase from the provider usage data. If the cache hit rate drops after a
+   change, that change is suspect by default. Pruning is only a win when
+   *pruning savings − extra cache writes* is positive.
+
+Also from the v0 cleanup: drop the "don't pause" rule (it optimized the
+user's thinking time for a 5-minute cache TTL), and prefer the longer
+Anthropic cache TTL where OpenRouter offers it.
+
+*Done when:* the docs/config reflect the new rules, the "don't pause" advice
+is gone everywhere it appeared, a mid-session turn provably reuses the locked
+catalog (same prefix hash across turns), and cache tokens appear in the
+executor's report.
 
 ## Working method
 
