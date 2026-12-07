@@ -228,3 +228,14 @@ platform already has. They become settings, verified once during setup:
   (plans/initial-build/01-verify-script.md).
 - Docs get date-stamps; any number in a doc must trace to the verify script or a
   named source.
+20. **Tier configuration UX: slash commands + form picker** (user,
+    Dec 7, 2026). Users configure tier pins inside OpenCode, not by
+    hand-editing JSON: a `/tier` command shows the three tiers with
+    their active models and pools; `/tier <tier>` opens a session form
+    (the native form API proven in demo (b)) listing that tier's pool;
+    picking one writes `config/models.json` and takes effect next
+    session (the boundary rule from 02/11). Only pool members are ever
+    offered, so the comparable-only rule is enforced by construction.
+    The JSON file remains the storage format; the backlogged
+    tier-cycling CLI stays backlogged, and no TUI panel is built.
+    Spec lives in subtask 02.

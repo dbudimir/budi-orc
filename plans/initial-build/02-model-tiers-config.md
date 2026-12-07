@@ -50,3 +50,29 @@ swapped through at any time. Each tier in config is
   Breed pins and validates.
 - A pool swap is a one-line edit, takes effect on the next session, and
   the verify script (01) still passes afterwards.
+
+## Configuration interface (decision 20, Dec 7, 2026)
+
+- `/tier` — shows the three tiers, each tier's active model, and its pool.
+- `/tier <tier>` — opens a session form listing that tier's pool; the
+  pick is written to `config/models.json` and takes effect on the next
+  session. Only pool members are offered (comparable-only by
+  construction). Adding a model to a pool stays a deliberate config
+  edit, verified by the 01 script.
+- Storage stays `config/models.json`; no TUI panel; the tier-cycling
+  CLI remains a backlog item.
+
+## Completion record (Dec 7, 2026)
+
+- **Done.** `config/models.json` expresses all three tiers as
+  `{active, pool}` with the Best of Breed pins; the 01 verify script
+  passes against it.
+- **Swap proof (live, Dec 7, 2026):** with the 03 plugin reading this
+  config, a pure question dispatched to the scout pin
+  (`deepseek/deepseek-v4.1-flash`); after a one-line swap of scout's
+  active to `anthropic/claude-haiku-5.5`, the next session's identical
+  question dispatched to Haiku. Swaps take effect on the next session,
+  per the boundary rule.
+- The `/tier` command + form picker (decision 20) is specced above and
+  tracked as this subtask's remaining build item; the config format it
+  writes is the one verified here.
