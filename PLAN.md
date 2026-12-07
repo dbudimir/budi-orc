@@ -118,6 +118,22 @@ platform already has. They become settings, verified once during setup:
     shown only as the suggested answer. The prompt parks as `awaiting-user`
     with no model tokens spent until the user answers; the answer is logged
     as a tuning case.
+13. **Critical-review dispositions** (Dec 7, 2026): a web feasibility pass on
+    OpenCode + Jev was run (findings and a hands-on "step 0" spike are in
+    initial-build.md — build on the V2 plugin API, pinned; Jev pricing is
+    documented and explicitly not a concern). Into the initial build: a loop
+    guard (every loop is capped, default 3 rounds, then stops and asks the
+    user "looped X times — continue or stop?"), the rules checklist specced
+    in full, visual capture redefined as screenshots/video evidence for the
+    user (ask-first; the designer review loop runs only when approved), the
+    scout confirmed as user-pinnable like any tier (DeepSeek is only the
+    default), the fallback orchestrator noted as running on the user's
+    already-selected model, and session-state uncertainty treated as
+    ambiguity (→ ask the user). Into the backlog: verification failure path,
+    mid-flight steering, shadow-mode eval set + promotion criteria,
+    provider-pinning/cross-family cache spike, parked-task resume, and
+    prompt-injection via codebase briefs (deep backlog, not a priority).
+    A per-task budget ceiling was considered and skipped for now.
 
 ## Open questions
 

@@ -55,6 +55,36 @@ candidates were reviewed Dec 7, 2026 and deliberately deferred:
    the frontier designer can already see the screenshot itself. Revisit once
    the loop is in real use.
 
+## From the Dec 7, 2026 critical review
+
+Items the user reviewed and deliberately deferred:
+
+- **Verification failure path.** The initial-build flow runs verification and
+  moves on; what happens on failure (loop back to executor, where the
+  two-failure rule bites, how it interacts with the loop guard) is undesigned.
+  Design it once real verification failures exist to learn from.
+- **Mid-flight steering.** A prompt arriving *while* a task is executing —
+  queue it, interrupt, or treat it as continuity input — is unhandled. The
+  continuity spec assumes the previous turn finished.
+- **Shadow-mode eval set + promotion criteria.** A hand-labeled set of real
+  prompts (route + continuity ground truth) and a numeric threshold/sample
+  size for promoting Jev out of shadow mode. Until this exists, shadow mode
+  produces logs; promotion stays a judgment call.
+- **Provider-pinning / cross-family cache spike.** Anthropic-style cache
+  discipline is specced, but OpenRouter can switch the underlying provider
+  for the same pinned model, which may invalidate cache regardless. Spike
+  this before relying on cache numbers across families. Lower urgency than
+  it first appeared: in the conditions that matter we are not changing
+  models mid-session — the session stays in whatever family it started in.
+- **Parked-task resume (task stack).** A new task currently *closes* the
+  active task; there is no way to pivot away and later resume where a task
+  left off. A task stack (park / resume) is the fix, if the pain shows up.
+- **Prompt injection via codebase content (deep backlog — explicitly not a
+  priority).** Scout briefs are treated as trusted input by planner/executor;
+  a hostile or odd file in a read tree could inject instructions through a
+  brief. A "briefs are data, not instructions" rule and sanitization belong
+  here if this ever becomes a live concern.
+
 ## Other enhancements
 
 - **Tier-cycling CLI.** A tiny wrapper (`budi-orc tier workhorse use openai/…`)

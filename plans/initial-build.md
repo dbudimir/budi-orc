@@ -20,7 +20,8 @@ good stuff.
 4. **Tool-catalog pruning (Jev)** — built alongside routing.
 5. **Plan quality gate (Jev)** — spec completeness check before execution.
 6. **Verification triage (Jev)** — choose the verification level from the diff.
-7. **Visual loop** — designer routes only, user-controlled.
+7. **Visual capture & optional loop** — screenshots/video evidence for the
+   user on visual tasks, ask-first; designer review loop only when approved.
 8. **Cache discipline** — Jev decisions applied only at clean boundaries;
    per-phase locked tool catalogs; cache tokens measured in every report.
 9. **Configure, don't build** — the OpenRouter settings checklist (see root
@@ -77,10 +78,12 @@ flowchart TD
     G -->|"scoped edit, no chain"| X
     X --> VT["JEV — Verification triage<br/>targeted tests / full suite /<br/>tests + type-check + lint"]:::jev
     VT --> VF["Verification runs<br/>at the level Jev chose"]
-    VF --> V{"Visual loop on?"}
-    V -->|"yes"| VL["Dev server + screenshots"] --> DS2["Designer reviews shots"] -->|"tweaks"| X
-    V -->|"no"| DONE["Report: files changed, verification,<br/>tokens + cost line → logged"]
-    VL --> DONE
+    VF --> V{"Visual task, and user<br/>approved capture?"}
+    V -->|"yes"| VL["Dev server + capture<br/>screenshots / short video"]
+    VL --> VR{"Designer review loop<br/>approved for this task?"}
+    VR -->|"yes"| DS2["Designer reviews captures"] -->|"tweaks (loop guard applies)"| X
+    VR -->|"no"| DONE
+    V -->|"no / not applicable"| DONE["Report: files changed, verification,<br/>captures if any, tokens + cost line → logged"]
     CD["CACHE DISCIPLINE (amber)<br/>Tool catalog + model locked per phase.<br/>Jev decisions are applied only at clean<br/>boundaries: new session · phase change ·<br/>post-/compact · explicit swap.<br/>Byte-identical prefix, cache tokens<br/>measured in every report (step 6)"]:::cache
     T -.-> CD
     CD -.-> S
@@ -149,8 +152,11 @@ Step by step:
    diff's shape and chooses the verification level — targeted tests, full
    suite, or tests + type-check + lint — and verification runs at that level.
    Any doubt defaults to the fuller check.
-10. **Visual loop, if on:** the executor serves the app and screenshots the
-    result; the designer reviews the shots and sends tweaks back to the executor.
+10. **Visual capture, if applicable and approved:** for a visual task the
+    executor serves the app and captures screenshots (or a short video of a
+    flow) for the *user* to verify — that evidence is the point. Only if the
+    user approved the designer review loop for this task does the designer
+    also review the captures and send tweaks back to the executor.
 11. **Escalation (v1 rule):** the v0 two-failure rule applies. Jev-based
     escalation is a backlog item, to be designed once we have real failure data.
 12. **Report and log.** Files changed, verification results, and a token + cost
@@ -161,12 +167,77 @@ Step by step:
 **Worked example** — you type: *"add a dark-mode toggle to the settings page."*
 Rules can't settle it (UI work, unclear scope) → Jev picks the designer chain →
 the proposal shows `scout → designer → executor`, frontier/workhorse tiers,
-visual loop **on** (designer-route default) → Jev prunes the tool catalog for
-each call → Flash briefs the settings code → Opus specs the toggle → Jev's
-plan gate passes the spec → Sonnet implements it → Jev triages verification to
-targeted tests + type-check → screenshots go to Opus, who approves → report
-lands with the cost line and the Jev decisions. Your only touchpoints: the
-proposal, and the result.
+and asks about visual capture (you approve screenshots, skip the designer
+loop) → Jev prunes the tool catalog for each phase → Flash briefs the
+settings code → Opus specs the toggle → Jev's plan gate passes the spec →
+Sonnet implements it → Jev triages verification to targeted tests +
+type-check → screenshots are captured → report lands with the screenshots
+for *you* to verify, plus the cost line and the Jev decisions. Your only
+touchpoints: the proposal, and the result.
+
+## Feasibility — what the web research found (Dec 7, 2026)
+
+A sourced research pass over the official OpenCode docs, the OpenCode repo,
+Anthropic/OpenRouter cache docs, and TypeSafe's Jev docs. Headlines:
+
+- **OpenCode is mid-migration V1 → V2 plugin API.** V1 (`@opencode-ai/plugin`,
+  string hooks like `chat.message`) vs. V2 (`@opencode/plugin`,
+  `Plugin.define` with domain hooks/transforms). **Decision: build on V2 and
+  pin the version** — the catalog/plugin APIs have already broken once in
+  this migration.
+- **Intercepting and modifying a prompt before the LLM call: supported.**
+  V2's `ctx.session.hook("prompt")` intercepts before attachment/skill
+  resolution, with a mutable draft; `ctx.session.hook("context")` can modify
+  system/messages/tools immediately before model dispatch.
+- **Parking/blocking a prompt: no first-class primitive.** Hooks are awaited,
+  so awaiting an external (Jev) decision inside a hook delays the turn —
+  that covers routing/pruning decisions. But there is no typed prompt
+  rejection API, so the continuity **ask-the-user** pause must be
+  implemented carefully (transform/hold pattern) and proven in the spike
+  below. The only real allow/ask/deny decision API is for *permissions*.
+- **Tool-catalog control: supported.** Per-agent permissions, per-session
+  `ctx.session.update({permissions})`, global `ctx.tool.transform`
+  (add/update/remove), and per-call tool snapshots via the context hook —
+  the documented example literally deletes a tool before dispatch.
+- **Per-agent model pinning + programmatic sessions: supported, with
+  limits.** Agents pin `provider/model#variant`; sessions can be
+  created/prompted/switched programmatically. Limits that matter: V2
+  subagents always run in the background (our chains must not assume a
+  synchronous subagent return), and per-request model resolution is
+  same-provider only.
+- **Prompt caching: transforms are supported; cache guarantees are not
+  OpenCode's.** OpenCode records `tokens.cache.{read,write}` per message,
+  but the invalidation rules come from Anthropic: tools → system → messages
+  prefix hierarchy, and modifying tool definitions invalidates the whole
+  cache. This *confirms* step 6's design (lock catalogs per phase).
+- **Custom tools/commands/shell/git: supported.** Including first-class
+  `ctx.vcs.diff()`. Caveats: command shell blocks run outside the agent
+  permission flow, and **Playwright does not run natively in Bun** — the
+  visual-capture step will need a spawned Node sidecar (precedent exists in
+  the OpenCode repo).
+- **Jev: publicly documented API.** TypeSafe's "System One" decision model:
+  `POST api.typesafe.ai/v1/systemone` with a key from console.typesafe.ai,
+  JS/TS SDK `@typesafe-ai/sdk`. Primitives map cleanly onto our uses:
+  Choice (routing, pruning bundles, continuity), Score (plan quality gate),
+  Noul (probability checks), Box (backlog visual triage). Context caps:
+  64k/request, 32k/question — our feature packets must stay well under
+  that. Pin a versioned model ID (jev-1.14.0 / jev-1.13.0) rather than the
+  `jev-latest` alias if thresholds are tuned against it. Bonus: OpenCode V2
+  docs themselves show an *experimental* `generate.decisions` call using
+  Jev — promising, but experimental means we build against the direct API.
+  (Pricing is officially documented; per the user, Dec 7, it is not a
+  concern for this project and is not tracked here.)
+
+**Step 0 — hands-on feasibility spike (before step 1).** The research says
+the pieces exist; the spike proves them together in one afternoon-sized
+prototype: a V2 plugin that (a) intercepts a prompt and awaits a real Jev
+Choice call before dispatch, (b) implements the ask-the-user hold for an
+ambiguous prompt, (c) deletes a tool via the context hook and confirms the
+catalog snapshot changed, (d) pins two agents to two models and runs a
+scout → executor handoff, and (e) records cache read/write tokens for a
+locked vs. changed catalog. *Done when:* all five are demonstrated in a
+throwaway branch, or the failing ones have a documented workaround that the
+plan is updated to reflect.
 
 ## Build steps, in order
 
@@ -206,6 +277,9 @@ calls. The design therefore is:
   Jev being down must never make OpenCode unusable.
 - **Cache discipline governs all of it** — see step 6. A Jev decision may be
   *made* on any call, but it may only be *applied* at a clean boundary.
+- **The fallback orchestrator is not routed by us.** When it runs, it runs on
+  the model the user has already selected in their OpenCode/OpenRouter
+  configuration — we neither pin nor route a model for it.
 
 *Done when:* `@agent` mentions and explicit visual flags route with zero Jev
 calls; all other prompts produce a logged Jev routing decision (shadow mode);
@@ -310,6 +384,65 @@ continuation turn's prefix hash is identical to the previous turn's; and a
 misclassified prompt can be corrected by the user ("new task" / "same task")
 with the correction logged as a tuning case.
 
+One more continuity rule (Dec 7, 2026): **uncertainty about the session state
+itself counts as ambiguity.** If the plugin cannot tell whether the active
+task finished (agent ended without a report, status looks stale, session was
+resumed after a crash), it does not guess from the stale state — it asks the
+user, exactly as in item 4 of the decision order above.
+
+#### Rules checklist — what "obvious" means, in code
+
+The fast-path is a checklist, not a vibe. A prompt qualifies for a rule-based
+route only if **every** required check passes and **no** veto fires. Anything
+else goes to Jev (routing, shadow-logged where a rule also fired).
+
+**Route A — obvious small edit → executor directly.** All required:
+
+1. **Concrete target.** A file path, a backticked symbol, or the active
+   file/selection in the editor. No target, no fast-path.
+2. **Verb in the lexicon.** A closed list, versioned in config: `rename`,
+   `change … to …`, `remove`, `delete` (line/block only — see vetoes),
+   `add` (import / line / parameter / field), `fix typo`, `bump`, `update`
+   (version / value), `move` (within one file), `replace … with …`.
+3. **Single action.** One verb, one target, one clause. A second action
+   joined by "and / then / also" fails the check.
+4. **Values supplied.** Where the edit needs a new name/value, the prompt
+   contains it ("to `fetchUser`", "to 3001"). "Rename it to something
+   better" fails — that needs judgment.
+5. **Scope within the ceiling** (checked against the target, not guessed):
+   one file, no file creation or deletion, expected diff ≤ ~20 lines, and —
+   for a symbol rename — ≤ 5 references across the codebase (the plugin
+   counts; above that it's a refactor, not an edit).
+
+*Vetoes for Route A (any one kills it):* question form; uncertainty words
+(maybe, probably, I think, not sure); architecture/design words (refactor,
+redesign, rethink, approach, pattern, extract, introduce); scope words (all,
+everywhere, across, every); targets in sensitive files (`package.json`,
+lockfiles, `.env*`, CI config, auth/security code) — those always route via
+Jev at minimum; a bug described without a concrete target ("fix the login
+bug").
+
+**Route B — pure question → scout only.** All required: question form
+(interrogative or an explicit "show me / where is / what does" phrasing);
+no edit verb from the lexicon; no follow-up action clause ("…and then fix
+it" fails). *Veto:* a diagnostic question that implies a fix ("why does
+login fail?") — that is ambiguous by design and goes to Jev.
+
+**Explicit routes (checked before A/B):** `@agent` mention → that agent;
+explicit visual flag → locks the visual-loop setting (flag only; the rest of
+the prompt still routes normally).
+
+**Tuning.** Every checklist decision is logged with the checks that passed
+and any veto that fired, alongside Jev's shadow answer. A rule that
+disagrees with Jev *and* with the user's later correction twice in the logs
+gets reviewed — the lexicon and ceilings are config, changed deliberately,
+never learned automatically.
+
+*Checklist done when:* a fixture set of example prompts (the worked examples
+in this plan plus the user's real corrections from the logs) classifies
+exactly as specced, and the sensitive-file veto demonstrably routes a
+`package.json` edit through Jev.
+
 ### 3. Model tiers — user-pinned, never price-sorted
 
 Work is organized into three capability tiers — **small, medium, large** — and
@@ -332,7 +465,11 @@ confirms them against the live catalog):
 - **Scout: DeepSeek V4.1 Flash** (pool: Haiku 5.5, GPT-6 Luna). Scouting is
   mechanical — grep, read, summarize — so the near-free model takes it, and
   brief quality gets checked downstream. Haiku is the fallback if Flash's
-  briefs come back sloppy.
+  briefs come back sloppy. **DeepSeek is only the default:** the scout tier
+  is user-pinned exactly like every other tier — nothing in the code
+  hardcodes it, and swapping the scout to any comparable model in its pool
+  (e.g. Haiku, for code the user would rather keep with another provider)
+  is the same one-line config change as any other tier.
 - **Workhorse: Claude Sonnet 5.5** (pool: GPT-6.1/6.2 Sol, Gemini 4 Hydrogen).
   This tier carries ~70% of token volume, so it gets the best coding judgment
   per dollar — and it's the tier worth cycling through its pool over real tasks
@@ -390,22 +527,50 @@ decision is in the log with its probabilities, and a Jev outage degrades all
 three to their safe defaults (full catalog / gate passes with a note / full
 verification).
 
-### 5. Visual loop — designer stays frontier, loop is user-controlled
+**Loop guard — no loop spins silently (decided Dec 7, 2026).** Every loop in
+the system carries a per-task counter: plan-gate revisions, visual-loop
+iterations, and executor retries under the two-failure rule. When a loop
+reaches its cap (default **3 rounds**, configurable per loop), it stops and
+asks the user, in so many words: *"I have looped 3 times on [the plan gate /
+the visual loop / this fix] without converging — continue or stop?"*
+Continuing grants another capped block of rounds; stopping ends the task
+with a report of where it got stuck. No loop ever auto-extends past its cap,
+and every cap-hit and the user's answer are logged — a loop that regularly
+hits its cap is a design smell to fix, not a cap to raise quietly.
 
-The designer stays on the frontier model. For UI routes, the executor starts
-the dev server and screenshots the result (Playwright); screenshots go in its
-report, and the designer iterates from them. Spec → implement → *look* → tweak.
+### 5. Visual capture & loop — evidence for the user first (revised Dec 7, 2026)
 
-- **Explicit instruction wins.** "With visuals" / "no visuals" in the prompt
-  (or an equivalent flag) forces the loop on or off for that task.
-- **Default:** on for designer routes, off for everything else.
-- **Jev may recommend** flipping the default for a given task, but a
-  recommendation never overrides an explicit instruction — and the route
-  proposal shows which way the loop is set before work starts.
+The primary purpose of the visual step is **evidence for the user**: after a
+UI change, the executor starts the dev server and captures screenshots (and,
+for a flow, a short video recording), which are attached to the task report
+for the user to verify themselves. The designer iterating on those captures
+(the "loop" proper) is an optional second step, not the default behavior —
+because the user will often be running the changes in their own local
+environment anyway and doesn't need the system to look on their behalf.
 
-*Done when:* a designer-route task produces screenshots in its report and at
-least one designer review pass over them, and an explicit "no visuals"
-instruction demonstrably skips the loop.
+- **Detection is smart, not automatic.** The plugin decides whether a task is
+  even visual: UI/component/style files in play, a dev server exists, the
+  change alters something renderable. CLI/library/config changes are not
+  visual, and the route proposal says "visual capture: not applicable"
+  rather than silently skipping it.
+- **Ask first, usually.** When a task *is* visual, the route proposal asks
+  whether to run visual capture at all — and separately whether to add the
+  designer review loop — unless an explicit flag already settled it. The
+  proposal shows the recommendation (visual tasks default to suggesting
+  capture; the designer loop is suggested only for designer routes).
+- **Explicit instruction wins.** "With visuals" / "no visuals" (or an
+  equivalent flag) forces capture on or off; "have the designer check it"
+  turns on the review loop. Jev may recommend, never override.
+- **Designer loop, when approved:** designer (frontier) reviews the captures
+  and sends tweaks back to the executor — under the loop guard (step 4):
+  capped rounds, then it stops and asks.
+- **Implementation note:** capture runs through a spawned Node sidecar —
+  Playwright does not run natively in Bun (see Feasibility, above).
+
+*Done when:* a visual task's report carries screenshots (or a flow video)
+for the user to verify; a non-visual task's proposal says capture is not
+applicable; an explicit "no visuals" demonstrably skips capture; and the
+designer loop only ever runs when the user approved it for that task.
 
 ### 6. Cache discipline — Jev everywhere, cache-safe
 
