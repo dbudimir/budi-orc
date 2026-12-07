@@ -44,13 +44,17 @@ The LLM orchestrator from v0 is no longer the front door — it's the fallback.
 ```mermaid
 flowchart TD
     classDef jev fill:#7c3aed,stroke:#4c1d95,color:#ffffff,stroke-width:2px
+    classDef cache fill:#fef3c7,stroke:#d97706,color:#92400e,stroke-width:2px
     A["User prompt in OpenCode"] --> B["Plugin intercepts<br/>(before any LLM call)"]
-    B --> C{"Rules fast-path"}
-    C -->|"@agent mention, explicit<br/>visual flag, obvious edit/question"| R["Route set"]
-    C -->|"ambiguous"| D["JEV — Routing<br/>~140 ms · sees last message + route<br/>descriptions, not the transcript"]:::jev
-    D --> E{"Confidence OK?"}
-    E -->|"yes"| R
-    E -->|"no · timeout · error"| F["LLM orchestrator (v0 agent)<br/>classifies as fallback"]
+    B --> C{"Explicit intent?<br/>@agent mention or<br/>explicit visual flag"}
+    C -->|"yes — rules only,<br/>Jev is never consulted"| R["Route set"]
+    C -->|"no"| RC["Rules check<br/>(obvious edit / pure question<br/>checklist — see step 2)"]
+    RC --> D["JEV — Routing<br/>runs on every non-explicit prompt<br/>~140 ms · sees last message + route<br/>descriptions, not the transcript"]:::jev
+    D --> E{"Did a rule<br/>already decide?"}
+    E -->|"yes — SHADOW MODE:<br/>rule wins, Jev's answer<br/>is logged, not used"| R
+    E -->|"no rule — Jev decides"| CF{"Jev confidence OK?"}
+    CF -->|"yes"| R
+    CF -->|"no · timeout · error"| F["LLM orchestrator (v0 agent)<br/>classifies as fallback"]
     F --> R
     R --> G["Route proposal shown:<br/>chain · tier · pinned model · visual loop on/off<br/>(approval only where configured)"]
     G --> T["JEV — Tool-catalog pruning<br/>picks the tool bundle once per phase,<br/>locked for that agent session<br/>(full catalog on any doubt)"]:::jev
@@ -71,27 +75,44 @@ flowchart TD
     V -->|"yes"| VL["Dev server + screenshots"] --> DS2["Designer reviews shots"] -->|"tweaks"| X
     V -->|"no"| DONE["Report: files changed, verification,<br/>tokens + cost line → logged"]
     VL --> DONE
+    CD["CACHE DISCIPLINE (amber)<br/>Tool catalog + model locked per phase.<br/>Jev decisions are applied only at clean<br/>boundaries: new session · phase change ·<br/>post-/compact · explicit swap.<br/>Byte-identical prefix, cache tokens<br/>measured in every report (step 6)"]:::cache
+    T -.-> CD
+    CD -.-> S
+    CD -.-> PL
+    CD -.-> DS
+    CD -.-> X
 ```
 
-**Purple nodes are Jev.** The initial build uses Jev in exactly four places:
-routing, tool-catalog pruning, the plan quality gate, and verification triage.
-Every other Jev candidate is in the backlog. Every Jev node degrades to a safe
-default on low confidence, timeout, or error — full catalog, gate passes with
-a note, full verification, orchestrator fallback for routing.
+**Purple nodes are Jev. The amber node is cache discipline, which constrains
+every phase.** The initial build uses Jev in exactly four places: routing,
+tool-catalog pruning, the plan quality gate, and verification triage. Every
+other Jev candidate is in the backlog. Routing runs in **shadow mode** first:
+on any prompt that isn't explicit intent, Jev is always called — but while a
+rule also decides that prompt, the rule wins and Jev's answer is only logged,
+until measured accuracy on real prompts earns Jev promotion out of shadow
+mode. Every Jev node degrades to a safe default on low confidence, timeout, or
+error — full catalog, gate passes with a note, full verification, orchestrator
+fallback for routing, and a second Jev failure disables Jev for the session.
 
 Step by step:
 
 1. **Intercept.** You type a prompt; the plugin sees it first. No model has been
    called yet, so routing costs nothing so far.
-2. **Rules fast-path.** Obvious cases resolve in code with zero LLM/Jev calls:
-   an explicit `@agent` mention, a "with visuals / no visuals" instruction, an
-   obvious small edit, a pure codebase question.
-3. **Jev decides the ambiguous ones.** One call with the last message plus
-   short descriptions of the four routes; Jev returns a choice and
-   probabilities. It never sees the full transcript and never generates text.
-4. **Confidence gate.** Low confidence, a timeout, or an error sends the prompt
-   to the v0 LLM orchestrator, which classifies the slow way. The system
-   degrades to v0 behavior, never to a dead end.
+2. **Explicit intent bypasses Jev entirely.** An `@agent` mention or an
+   explicit "with visuals / no visuals" flag is intent the user stated — rules
+   set the route/flag in code and Jev is never consulted on it.
+3. **Everything else: rules check + a Jev call, in shadow mode.** The rules
+   checklist still runs (obvious small edit, pure codebase question — every
+   box must pass, any veto kills it), and Jev is called too: one call with the
+   last message plus short descriptions of the four routes, returning a choice
+   and probabilities; it never sees the full transcript and never generates
+   text. If a rule decided the prompt, **the rule wins and Jev's answer is
+   logged only** (shadow mode). If no rule decided it, Jev's answer routes
+   the prompt. Shadow mode ends only when the logged agreement/accuracy rate
+   on real prompts justifies promoting Jev — see build step 2.
+4. **Confidence gate.** Where Jev is the decider, low confidence, a timeout,
+   or an error sends the prompt to the v0 LLM orchestrator, which classifies
+   the slow way. The system degrades to v0 behavior, never to a dead end.
 5. **Proposal.** You see the chain, the tier, the pinned model that tier maps
    to, and whether the visual loop is on — before any heavy tokens are spent.
    Approvals apply only where configured (planner/designer routes above a size
