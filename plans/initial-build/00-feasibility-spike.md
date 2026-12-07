@@ -59,6 +59,28 @@ d. Two agents pinned to **two different models** run a scout → executor
 e. **Cache tokens recorded** for a locked catalog across turns vs. a
    changed catalog — locked shows cache reads, changed shows the rebuild.
 
+## Spike log
+
+**Dec 7, 2026 — type-level verification against shipped 2.4.5**
+(`@opencode/plugin` dist types, installed locally): the API surface
+the demos need is real, not docs-only.
+
+- `Plugin.define({ id, setup(ctx) })` exists; `setup` receives the
+  full context (`ctx.session`, `ctx.tool`, `ctx.permission`, …).
+- `ctx.session.hook(name, cb)` is typed over `SessionHooks`:
+  `prompt`, `context`, `compaction`, `generate`, `title`,
+  `model.request`, `http.request`, `retry`, `fork`, plus experimental
+  entries. Callbacks are async — an awaited Jev call in the `prompt`
+  hook delays the turn (demo a's mechanism).
+- `SessionPrompt.prompt` is `DeepMutable` — the draft can be edited
+  in the hook (demo b's hold works by awaiting before returning;
+  `ctx.session` also exposes a `form` API worth testing for the
+  ask-user question itself).
+- `SessionContext.tools` is a mutable record of tool definitions —
+  deleting a key is demo (c)'s mechanism.
+- Remaining: the live demos themselves, which need a working model
+  dispatch through OpenRouter in the V2 CLI.
+
 ## Test / done when
 
 All five pass, or each failing one has a documented workaround recorded
