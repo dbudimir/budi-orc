@@ -81,6 +81,40 @@ the demos need is real, not docs-only.
 - Remaining: the live demos themselves, which need a working model
   dispatch through OpenRouter in the V2 CLI.
 
+**Dec 7, 2026 — live demos (a) and (b): PASS on pinned 2.4.5.**
+Setup: `@opencode/cli@2.4.5` served locally; project config points the
+`openrouter` provider at the user's key (a surrogate credential in the
+process env, swapped for the real key on egress — the real key never
+touches this machine's disk, config, or repo); plugin in
+`.opencode/plugins/`.
+
+- **(a) Intercept + await Jev: PASS.** The `prompt` hook fired before
+  dispatch, awaited a real Jev Choice call (HTTP 200, ~250–900 ms,
+  build `typesafe/jev-1.14-20261014`, ~$0.0000145/call), and the turn
+  then dispatched to `openrouter/deepseek/deepseek-chat` and returned
+  a real answer (assistant message, finish=stop, cost $0.00196, token
+  counts incl. cache fields recorded). Repeatable across prompts.
+- **(b) Ask-the-user hold: PASS — and the primitive is native.** V2
+  has a session **form** API (`ctx.session.form.create/get/reply/
+  cancel`; pending forms are listable/replyable over the HTTP API).
+  The hook created a form for an ambiguous prompt; prompt admission
+  blocked while it was pending (the prompt POST itself did not return
+  for the full 120 s test hold, which then released cleanly on the
+  plugin's timeout). On a second run, an API reply
+  (`{scope: "src"}`) released the hold in ~5 s, the plugin appended
+  the clarification to the prompt text, and the dispatched model
+  acted on it. Gotcha recorded: form state nests under
+  `detail.state.status` / `detail.state.answer`, not top-level.
+- **Consequence (decision 19):** demos (a)+(b) passing makes pinned
+  `@opencode/cli@2.4.5` the build target. Demos (c) tool-catalog,
+  (d) two-model handoff, (e) cache tokens still to run — they verify
+  on this target, they no longer gate the choice of it.
+- Environment note: `opencode run` (CLI one-shot) stalls on this VM
+  the same way 1.x did; `opencode serve` + the `/api/...` HTTP API is
+  the reliable harness here (API base is `/api/session`, responses
+  wrap payloads in `{"data": …}`, serve prints a per-start server
+  password for basic auth).
+
 ## Test / done when
 
 All five pass, or each failing one has a documented workaround recorded
