@@ -103,3 +103,25 @@ that caused it and the checklist tuned from real cases.
 - A continuation turn's prefix hash is identical to the previous turn's.
 - A misclassified prompt can be corrected by the user ("new task" / "same
   task") with the correction logged as a tuning case.
+
+## Completion record (Dec 7, 2026)
+
+- **Done.** `plugin/core/session.ts` (session state, deterministic
+  continuity signals in the spec's decision order) +
+  `plugin/core/turn.ts` (continuity runs before routing; outcomes:
+  explicit / rule / Jev / asked / lean).
+- **Tests:** the four worked pairs classify exactly as specced, plus
+  explicit-signal, open-loop, bare-approval, and suggestion-lean cases
+  (session.test.ts); turn-level tests prove a rule continuation
+  short-circuits routing with the catalog hash untouched, and that
+  low-confidence or failed Jev continuity asks the user.
+- **Live (pinned 2.4.5, Dec 7, 2026):** turn 1 "rename `getUser`…"
+  began a task on Sonnet 5.5; turn 2 "also rename `getOrder`… there"
+  → continue-same-phase by rule (Jev's continuity answer agreed,
+  p=0.65), logged "continuing: executor · Sonnet · catalog locked",
+  answered on Sonnet; turn 3 "now spec out the billing page redesign"
+  → new-task by rule (Jev agreed, p=1.0) and re-routed to frontier.
+- Known simplification: `files_in_play` is seeded from files named in
+  prompts/briefs; tool-event tracking (reads/edits) lands with the
+  usage/event wiring in later subtasks. The catalog hash is a
+  route-level placeholder until subtask 11 measures real prefixes.

@@ -1,0 +1,72 @@
+import { describe, expect, test } from "bun:test"
+import { decideContinuity, beginTask, type SessionState } from "./session"
+
+const base: SessionState = {
+  activeTask: {
+    id: "t1",
+    brief: "add a dark-mode toggle to the settings page",
+    status: "in-progress",
+    phase: "executor",
+    agent: "executor",
+    model: "anthropic/claude-sonnet-5.5",
+  },
+  catalogHash: "hash-abc",
+  filesInPlay: ["src/settings.tsx"],
+  openLoops: [],
+}
+
+describe("04 worked pairs", () => {
+  test("follow-up on the toggle continues, same phase", () => {
+    const r = decideContinuity(base, "make the toggle remember the choice")
+    expect(r.outcome).toBe("continue-same-phase")
+  })
+
+  test("billing page redesign is a new task", () => {
+    const r = decideContinuity(base, "now spec out the billing page redesign")
+    expect(r.outcome).toBe("new-task")
+  })
+
+  test("reference to a reported task's output continues (linked follow-up)", () => {
+    const reported: SessionState = { ...base, activeTask: { ...base.activeTask!, status: "reported" } }
+    const r = decideContinuity(reported, "the toggle label wraps on mobile, fix that")
+    expect(r.outcome).toBe("continue-same-phase")
+  })
+
+  test("'yes' after an agent question continues", () => {
+    const asked: SessionState = { ...base, openLoops: ["agent asked: apply the migration?"] }
+    expect(decideContinuity(asked, "yes").outcome).toBe("continue-same-phase")
+  })
+})
+
+describe("04 signals", () => {
+  test("explicit new task wins", () => {
+    expect(decideContinuity(base, "new task: write a changelog").outcome).toBe("new-task")
+  })
+
+  test("follow-up verb + file in play continues", () => {
+    expect(decideContinuity(base, "tweak the spacing in src/settings.tsx").outcome).toBe("continue-same-phase")
+  })
+
+  test("speaks to an open loop", () => {
+    const s: SessionState = { ...base, openLoops: ["verification failing on the settings snapshot test"] }
+    expect(decideContinuity(s, "the snapshot is still off").outcome).toBe("continue-same-phase")
+  })
+
+  test("no signal → jev, with state-dependent suggestion", () => {
+    const r = decideContinuity(base, "hmm what about performance")
+    expect(r.outcome).toBe("jev")
+    expect(r.suggestion).toBe("continue") // task in-progress
+    const reported: SessionState = { ...base, activeTask: { ...base.activeTask!, status: "reported" } }
+    expect(decideContinuity(reported, "hmm what about performance").suggestion).toBe("new-task")
+  })
+
+  test("no active task → new task", () => {
+    expect(decideContinuity({ filesInPlay: [], openLoops: [] }, "anything").outcome).toBe("new-task")
+  })
+
+  test("beginTask records files named in the brief", () => {
+    const s = beginTask({ filesInPlay: [], openLoops: [] }, "fix the crash in src/api.ts", "executor", "executor", "m", "h1")
+    expect(s.filesInPlay).toContain("src/api.ts")
+    expect(s.catalogHash).toBe("h1")
+  })
+})

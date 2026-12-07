@@ -1,0 +1,151 @@
+// Turn orchestrator (03 + 04 + 05): continuity first, then routing,
+// with at most ONE Jev call per non-explicit prompt carrying every open
+// question. Shadow mode: a rule decision always wins; Jev's differing
+// answer is logged as a disagreement. Jev failure never blocks: route
+// falls back to the user-selected model, continuity falls back to
+// asking the user.
+
+import { classify } from "./rules"
+import { DEFAULT_ROUTES } from "./rules"
+import type { Decision, PromptContext, RouteOption, RulesConfig } from "./types"
+import { decideContinuity, askSuggestion, type ContinuityOutcome, type SessionState } from "./session"
+import { buildPacket, topProbability, type JevAnswers, type JevClient } from "./jev"
+
+export interface TurnDeps {
+  rules: RulesConfig
+  routes?: RouteOption[]
+  jev?: JevClient
+  /** Host ask-user primitive (04): resolves the user's choice. */
+  askContinuity?: (taskBrief: string, suggestion: "continue" | "new-task", lean?: string) => Promise<"continue" | "new-task">
+  log?: (line: string) => void
+  /** Below this top-probability, a Jev answer does not decide. */
+  confidenceGate?: number
+}
+
+export interface TurnResult {
+  continuity?: { outcome: ContinuityOutcome; signal: string; via: "explicit" | "rule" | "jev" | "asked" | "lean" }
+  decision: Decision
+  /** Final route after shadow resolution / Jev / fallback. */
+  finalRoute: string
+  jevCalled: boolean
+  jevCostUsd?: number
+  shadowAgreement?: boolean
+  visualRecommended: boolean
+}
+
+export async function routeTurn(
+  ctx: PromptContext,
+  session: SessionState | undefined,
+  deps: TurnDeps,
+): Promise<TurnResult> {
+  const routes = deps.routes ?? DEFAULT_ROUTES
+  const gate = deps.confidenceGate ?? 0.6
+  const log = deps.log ?? (() => {})
+  const decision = classify(ctx, deps.rules, routes)
+  const explicit = decision.kind === "explicit"
+
+  // --- Continuity (04), before routing ---
+  let continuity: TurnResult["continuity"]
+  let contResult = session?.activeTask ? decideContinuity(session, ctx.text) : undefined
+  if (contResult && contResult.outcome !== "jev" && contResult.outcome !== "ask") {
+    continuity = {
+      outcome: contResult.outcome as ContinuityOutcome,
+      signal: contResult.signal,
+      via: contResult.signal.startsWith("explicit") ? "explicit" : "rule",
+    }
+  }
+
+  // --- One Jev call for everything still open (05) ---
+  let answers: JevAnswers | undefined
+  let jevError: string | undefined
+  const needJev = !explicit && !!deps.jev && (decision.kind === "jev" || !continuity || !!session?.activeTask)
+  if (needJev && deps.jev) {
+    const packet = buildPacket({
+      prompt: ctx.text,
+      sessionActive: !!session?.activeTask,
+      brief: session?.activeTask?.brief,
+      filesInPlay: session?.filesInPlay,
+      taskStatus: session?.activeTask?.status,
+      openLoops: session?.openLoops,
+      ruleRoute: decision.kind === "route" ? decision.route : undefined,
+      continuitySignal: contResult?.signal,
+    })
+    try {
+      answers = await deps.jev.decide(packet.state, packet.questions)
+      log(`jev answers ${JSON.stringify(answers.answers)} cost=${answers.costUsd ?? "?"}`)
+    } catch (e) {
+      jevError = String(e)
+      log(`jev FAILED (${jevError}) — falling back per 05 failure vocabulary`)
+    }
+  }
+
+  // --- Resolve continuity from Jev / ask ---
+  if (!continuity && contResult) {
+    const ja = answers?.answers.continuity
+    if (ja && topProbability(ja) >= gate) {
+      continuity = { outcome: ja.choice as ContinuityOutcome, signal: `jev continuity p=${topProbability(ja)}`, via: "jev" }
+    } else if (deps.askContinuity && session?.activeTask) {
+      const suggestion = askSuggestion(session)
+      const lean = ja ? `${ja.choice} (p=${topProbability(ja).toFixed(2)})` : undefined
+      const choice = await deps.askContinuity(session.activeTask.brief, suggestion, lean)
+      continuity = {
+        outcome: choice === "continue" ? "continue-same-phase" : "new-task",
+        signal: `asked user (suggestion: ${suggestion}${jevError ? ", jev down" : ""})`,
+        via: "asked",
+      }
+      log(`continuity tuning case: asked → ${choice}; prompt="${ctx.text.slice(0, 120)}"`)
+    } else {
+      const suggestion = askSuggestion(session!)
+      continuity = {
+        outcome: suggestion === "continue" ? "continue-same-phase" : "new-task",
+        signal: "no ask primitive available — state-dependent lean applied",
+        via: "lean",
+      }
+    }
+  }
+
+  // Continue in the same phase short-circuits routing entirely (04):
+  // same agent, same model, same locked catalog.
+  if (continuity?.outcome === "continue-same-phase" || continuity?.outcome === "continue-next-phase") {
+    return {
+      continuity,
+      decision,
+      finalRoute: session!.activeTask!.agent,
+      jevCalled: !!answers,
+      jevCostUsd: answers?.costUsd,
+      visualRecommended: answers?.answers.visual?.choice === "capture",
+    }
+  }
+
+  // --- Routing with shadow resolution (05) ---
+  let finalRoute: string
+  let shadowAgreement: boolean | undefined
+  const jevRoute = answers?.answers.route
+  if (decision.kind === "explicit") {
+    finalRoute = decision.agent
+  } else if (decision.kind === "route") {
+    finalRoute = decision.route // shadow mode: the rule wins
+    if (jevRoute) {
+      shadowAgreement = jevRoute.choice === decision.route
+      if (!shadowAgreement) log(`SHADOW DISAGREEMENT: rule=${decision.route} jev=${jevRoute.choice} p=${topProbability(jevRoute)}`)
+    }
+  } else {
+    // Rules sent it to the decider: Jev routes, behind its gate.
+    if (jevRoute && topProbability(jevRoute) >= gate) {
+      finalRoute = jevRoute.choice
+    } else {
+      finalRoute = "user-selected" // fallback orchestrator (03/05)
+      log(`route fallback → user-selected (${jevError ?? "jev below confidence gate"})`)
+    }
+  }
+
+  return {
+    continuity,
+    decision,
+    finalRoute,
+    jevCalled: !!answers,
+    jevCostUsd: answers?.costUsd,
+    shadowAgreement,
+    visualRecommended: answers?.answers.visual?.choice === "capture",
+  }
+}

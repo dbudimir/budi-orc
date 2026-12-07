@@ -1,0 +1,112 @@
+import { describe, expect, test } from "bun:test"
+import { routeTurn } from "./turn"
+import type { JevAnswers, JevClient } from "./jev"
+import type { SessionState } from "./session"
+import type { RulesConfig } from "./types"
+
+const cfg: RulesConfig = await Bun.file(new URL("../../config/rules.json", import.meta.url)).json()
+
+function mockJev(answers: Record<string, { choice: string; p: number }>, opts: { fail?: boolean } = {}): JevClient & { calls: number } {
+  const client = {
+    calls: 0,
+    async decide(): Promise<JevAnswers> {
+      client.calls++
+      if (opts.fail) throw new Error("simulated jev timeout")
+      const out: JevAnswers = { answers: {}, costUsd: 0.0000145 }
+      for (const [k, v] of Object.entries(answers)) {
+        out.answers[k] = { choice: v.choice, probabilities: { [v.choice]: v.p }, confidence: v.p }
+      }
+      return out
+    },
+  }
+  return client
+}
+
+const session: SessionState = {
+  activeTask: { id: "t1", brief: "add a dark-mode toggle to the settings page", status: "in-progress", phase: "executor", agent: "executor", model: "anthropic/claude-sonnet-5.5" },
+  catalogHash: "hash-abc",
+  filesInPlay: ["src/settings.tsx"],
+  openLoops: [],
+}
+
+describe("05 shadow mode", () => {
+  test("rule route wins over a disagreeing Jev; disagreement is measured", async () => {
+    const jev = mockJev({ route: { choice: "planner", p: 0.9 }, visual: { choice: "none", p: 0.9 } })
+    const r = await routeTurn({ text: "what does a hash map do?" }, undefined, { rules: cfg, jev })
+    expect(r.finalRoute).toBe("scout") // rule wins in shadow mode
+    expect(r.shadowAgreement).toBe(false)
+    expect(r.jevCalled).toBe(true)
+  })
+
+  test("explicit prompts never call Jev", async () => {
+    const jev = mockJev({ route: { choice: "scout", p: 1 } })
+    const r = await routeTurn({ text: "@scout what is a closure?" }, undefined, { rules: cfg, jev })
+    expect(jev.calls).toBe(0)
+    expect(r.finalRoute).toBe("scout")
+  })
+
+  test("ambiguous prompt (rules → decider) routes via Jev", async () => {
+    const jev = mockJev({ route: { choice: "planner", p: 0.92 }, visual: { choice: "none", p: 0.8 } })
+    const r = await routeTurn({ text: "the export feature feels off somehow" }, undefined, { rules: cfg, jev })
+    expect(r.finalRoute).toBe("planner")
+  })
+
+  test("Jev failure falls back to the user-selected model", async () => {
+    const jev = mockJev({}, { fail: true })
+    const r = await routeTurn({ text: "the export feature feels off somehow" }, undefined, { rules: cfg, jev })
+    expect(r.finalRoute).toBe("user-selected")
+  })
+
+  test("Jev below the confidence gate also falls back", async () => {
+    const jev = mockJev({ route: { choice: "planner", p: 0.4 }, visual: { choice: "none", p: 0.9 } })
+    const r = await routeTurn({ text: "the export feature feels off somehow" }, undefined, { rules: cfg, jev })
+    expect(r.finalRoute).toBe("user-selected")
+  })
+})
+
+describe("04+05 continuity through the turn", () => {
+  test("deterministic continuation short-circuits routing, catalog hash untouched", async () => {
+    const jev = mockJev({ route: { choice: "planner", p: 0.99 } })
+    const r = await routeTurn({ text: "make the toggle remember the choice" }, session, { rules: cfg, jev })
+    expect(r.continuity?.outcome).toBe("continue-same-phase")
+    expect(r.finalRoute).toBe("executor") // the active task's agent — no re-route
+    expect(session.catalogHash).toBe("hash-abc")
+  })
+
+  test("Jev settles continuity when rules cannot", async () => {
+    const jev = mockJev({
+      route: { choice: "scout", p: 0.8 },
+      continuity: { choice: "new-task", p: 0.88 },
+      visual: { choice: "none", p: 0.9 },
+    })
+    const r = await routeTurn({ text: "hmm what about performance" }, session, { rules: cfg, jev })
+    expect(r.continuity?.outcome).toBe("new-task")
+    expect(r.continuity?.via).toBe("jev")
+  })
+
+  test("low-confidence Jev continuity → the user is asked", async () => {
+    const jev = mockJev({
+      route: { choice: "scout", p: 0.8 },
+      continuity: { choice: "new-task", p: 0.45 },
+      visual: { choice: "none", p: 0.9 },
+    })
+    const r = await routeTurn({ text: "hmm what about performance" }, session, {
+      rules: cfg,
+      jev,
+      askContinuity: async () => "continue",
+    })
+    expect(r.continuity?.via).toBe("asked")
+    expect(r.continuity?.outcome).toBe("continue-same-phase")
+  })
+
+  test("Jev down + continuity ambiguity → the user is asked", async () => {
+    const jev = mockJev({}, { fail: true })
+    const r = await routeTurn({ text: "hmm what about performance" }, session, {
+      rules: cfg,
+      jev,
+      askContinuity: async () => "new-task",
+    })
+    expect(r.continuity?.via).toBe("asked")
+    expect(r.continuity?.outcome).toBe("new-task")
+  })
+})

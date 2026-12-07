@@ -163,8 +163,8 @@ one key; it never enters this repo.
 | 01 | [Verify script](initial-build/01-verify-script.md) | 00b, 00c | Done (Dec 7, 2026) | Live catalog pass; wrong-slug fixture fails |
 | 02 | [Model tiers config](initial-build/02-model-tiers-config.md) | 01 | Done (Dec 7, 2026) | `{active, pool}` validates; one-line swap + verify still passes |
 | 03 | [Routing plugin: core + rules](initial-build/03-routing-plugin-rules.md) | 00, 02 | Done (Dec 7, 2026) | Fixture prompts classify exactly as specced (unit tests, no Jev) |
-| 04 | [Session continuity](initial-build/04-session-continuity.md) | 03 | Not started | Fixture state+prompt pairs; continuation prefix hash identical |
-| 05 | [Jev routing — shadow mode](initial-build/05-jev-routing-shadow.md) | 00a, 03, 04 | Not started | Shadow agreement report over the same fixtures |
+| 04 | [Session continuity](initial-build/04-session-continuity.md) | 03 | Done (Dec 7, 2026) | Fixture state+prompt pairs; continuation prefix hash identical |
+| 05 | [Jev routing — shadow mode](initial-build/05-jev-routing-shadow.md) | 00a, 03, 04 | Done (Dec 7, 2026) | Shadow agreement report over the same fixtures |
 | 06 | [Tool-catalog pruning](initial-build/06-tool-catalog-pruning.md) | 00, 05 | Not started | Required tools never missing; stable prefix hash; net saving > 0 |
 | 07 | [Plan quality gate](initial-build/07-plan-quality-gate.md) | 05 | Not started | Complete vs. gappy fixture specs score correctly |
 | 08 | [Verification triage](initial-build/08-verification-triage.md) | 05 | Not started | Fixture diffs map to expected verification level |
