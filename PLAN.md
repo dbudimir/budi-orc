@@ -100,7 +100,7 @@ platform already has. They become settings, verified once during setup:
     and visual flags are never consulted on. The hard constraint is the prompt
     cache: Jev may decide on any call, but decisions are only *applied* at clean
     boundaries — tool catalogs are chosen per phase and locked for the session,
-    in coarse bundles, serialized deterministically (initial-build.md, step 6).
+    in coarse bundles, serialized deterministically (initial-build subtask 11).
 11. **Session continuity is a first-class plugin decision** (Dec 7, 2026),
     made before routing: the plugin tracks the active task (route, phase,
     pinned model, locked catalog hash, files in play, open loops, status).
@@ -109,7 +109,7 @@ platform already has. They become settings, verified once during setup:
     (the active task's brief, never the transcript) over
     continue-same-phase / continue-next-phase / new-task. A
     continuation changes nothing — same agent, model, and catalog. Full spec
-    in initial-build.md under build step 2.
+    in initial-build subtask 04.
 12. **Continuity ambiguity asks the user** (Dec 7, 2026, superseding the
     state-dependent silent defaults proposed in decision 11's spec): when no
     strong signal fires and the Jev continuity call is low-confidence or
@@ -119,7 +119,7 @@ platform already has. They become settings, verified once during setup:
     with no model tokens spent until the user answers; the answer is logged
     as a tuning case.
 13. **Critical-review dispositions** (Dec 7, 2026): a web feasibility pass on
-    OpenCode + Jev was run (findings and a hands-on "step 0" spike are in
+    OpenCode + Jev was run (findings and a hands-on spike (subtask 00) are in
     initial-build.md — build on the V2 plugin API, pinned; Jev pricing is
     documented and explicitly not a concern). Into the initial build: a loop
     guard (every loop is capped, default 3 rounds, then stops and asks the
@@ -134,6 +134,12 @@ platform already has. They become settings, verified once during setup:
     provider-pinning/cross-family cache spike, parked-task resume, and
     prompt-injection via codebase briefs (deep backlog, not a priority).
     A per-task budget ceiling was considered and skipped for now.
+14. **Initial build split into subtasks + warnings register** (Dec 7, 2026):
+    plans/initial-build.md is now a parent plan (overview, diagram, scope,
+    warnings & concerns register W1–W15, subtask index); all detail lives in
+    plans/initial-build/ subtask files 00a–13, each independently testable
+    with its own "done when." Jev account setup (00a) is a named prerequisite
+    subtask — the user does the signup; the key never enters the repo.
 
 ## Open questions
 
@@ -147,6 +153,6 @@ platform already has. They become settings, verified once during setup:
 
 - Changes land on branches and ship as PRs; nothing goes straight to `main`.
 - First build after this plan is approved: the verify script
-  (plans/initial-build.md, step 1).
+  (plans/initial-build/01-verify-script.md).
 - Docs get date-stamps; any number in a doc must trace to the verify script or a
   named source.

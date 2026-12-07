@@ -27,4 +27,4 @@ install.sh             # backs up ~/.config/opencode, then installs the config
 
 Then launch `opencode`, run `/connect`, choose OpenRouter, and paste your API key.
 Run `/models` to confirm the model slugs in `config/agents/` match your account —
-see plans/initial-build.md step 1 for why that verification is about to become a script.
+see plans/initial-build/01-verify-script.md for why that verification is about to become a script.

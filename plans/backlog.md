@@ -91,7 +91,7 @@ Items the user reviewed and deliberately deferred:
   to make cycling a tier through its pool one command instead of a config edit.
   Plain config edits are enough for v1.
 - **Google small-tier model.** The family table's Google/small slot is
-  unfilled. The verify script (initial build, step 1) confirms the real
+  unfilled. The verify script (initial-build subtask 01) confirms the real
   flash-class slug; if no comparable model exists, the slot stays empty by
   design — pools hold only comparable models.
 - **Pool tuning.** Once the verify script confirms real slugs and the initial
