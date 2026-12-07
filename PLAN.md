@@ -138,7 +138,7 @@ platform already has. They become settings, verified once during setup:
     plans/initial-build.md is now a parent plan (overview, diagram, scope,
     warnings & concerns register W1–W15, subtask index); all detail lives in
     plans/initial-build/ subtask files 00a–13, each independently testable
-    with its own "done when." Jev account setup (00a) is a named prerequisite
+    with its own "done when." Jev access (00a) is a named prerequisite
     subtask — the user does the signup; the key never enters the repo.
 15. **OpenRouter account setup is a prerequisite subtask (00c)** (Dec 7,
     2026): OpenRouter is the primary and only model gateway — every agent's
