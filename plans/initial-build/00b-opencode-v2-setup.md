@@ -43,11 +43,16 @@ findings in the parent plan. OpenCode is mid-migration, so the version is
 
 This subtask delivers the **stable baseline**: pinned 1.19.6, whose
 plugin API is the function-style Hooks API (`event`, `chat.message`,
-`experimental.chat.messages.transform`, …). The define-style V2 API is
-not in any stable release; it is spiked separately under subtask 00
-against a pinned exact snapshot, which decides the build target. The
-hello-world below is written against the stable API — it is the
-always-works baseline, not the presumed final API surface.
+`experimental.chat.messages.transform`, …). The hello-world below is
+written against that API — it is the fallback baseline, not the
+presumed final API surface.
+
+**Correction (decision 19, Dec 7, 2026):** the V2 API was in fact
+already GA — under a *different package line* (`@opencode/cli` +
+`@opencode/plugin`, 2.0.0 shipped Sep 11, 2026; current 2.4.5, pinned
+in `tools/opencode-v2-version.txt`). The 1.x line installed here is
+the separate `opencode-ai` package. Subtask 00 spikes shipped 2.4.5
+first; this baseline is the fallback if the spike fails.
 
 ## Risks / warnings
 

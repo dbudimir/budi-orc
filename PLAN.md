@@ -189,6 +189,29 @@ platform already has. They become settings, verified once during setup:
     never automatic. If the V2 spike passes, the pinned snapshot becomes
     the build target; if it fails, the build proceeds on the 1.19.6
     Hooks API behind the same adapter.
+19. **V2 already shipped — spike retargeted; adapter is host-neutral**
+    (user, Dec 7, 2026; supersedes decision 18's premise, keeps its
+    adapter). Changelog research (Dec 7, 2026) found the V2 plugin API
+    is GA, not upcoming: `@opencode/cli` 2.0.0 shipped Sep 11, 2026
+    after a ~3-month beta, announced Oct 12, 2026, current release
+    2.4.5 (Dec 4, 2026), plugin package `@opencode/plugin` in lockstep.
+    All primitives this design needs (session prompt/context hooks,
+    tool transform, permission hooks, programmatic sessions) are in
+    2.4.5. Therefore: (a) the spike (00) runs demos (a) and (b) FIRST
+    against **pinned `@opencode/cli@2.4.5`** — no snapshot build is
+    involved; if they pass, 2.4.5 is the build target; (b) the known
+    risk is churn, not readiness: 2.x minors have deliberately broken
+    the plugin contract (2.1.0, 2.2.0, 2.2.7), so pins are exact and
+    minor bumps are deliberate re-test events; (c) the 1.19.6 install
+    (package `opencode-ai`, a separate line) remains the fallback
+    baseline; (d) the adapter layer (subtask 03) is designed
+    **host-neutral** — core logic speaks only host verbs (intercept,
+    hold/ask, dispatch-on-model, restrict-tools, report-usage,
+    session-events) plus capability flags for verbs a host may not
+    support — so the system is not welded to OpenCode; a future
+    adapter for another CLI host (Pi, pi.dev, is the named candidate;
+    see backlog) is a new adapter, not a rewrite. Only the OpenCode
+    adapter is built in the initial build.
 
 ## Open questions
 

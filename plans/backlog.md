@@ -118,6 +118,13 @@ plans/reference-implementations.md):
 
 ## Other enhancements
 
+- **Pi adapter (host portability).** The subtask-03 adapter interface
+  is host-neutral (verbs + capability flags, decision 19). A second
+  adapter for Pi (pi.dev) would pair the same core with that CLI.
+  *Why deferred:* one host is enough until there's a concrete reason
+  to run the system on Pi; the seam is designed now precisely so this
+  stays a new-adapter job rather than a rewrite. Study pi-model-router
+  (reference-implementations.md) for how routing already maps onto Pi.
 - **Tier-cycling CLI.** A tiny wrapper (`budi-orc tier workhorse use openai/…`)
   to make cycling a tier through its pool one command instead of a config edit.
   Plain config edits are enough for v1.
