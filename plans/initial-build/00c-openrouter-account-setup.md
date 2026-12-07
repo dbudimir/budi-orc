@@ -28,6 +28,24 @@ configuration pass (fallbacks, key cap) that builds on it.
   ones are recorded in the parent plan's warnings register).
 - `git grep` for the key value in this repo returns nothing.
 
+## Completion record (Dec 7, 2026)
+
+- Account created by the user in their own browser (the automated
+  browser was blocked by OpenRouter's Cloudflare Turnstile after Google
+  sign-in succeeded; the user's browser passed it). Sign-in is Google
+  auth as david@77projects.com.
+- API key created by the user and stored in Muse's secure connector
+  storage (`custom.openrouter`) — never in this repo, never in chat.
+  Verified live from the build machine: `GET /api/v1/auth/key` returns
+  the key with a **$200 limit, $200 remaining, $0 usage**.
+- Open question for subtask 12: the key's limit record shows **no reset
+  interval** — confirm in the dashboard whether the $200 is a monthly
+  cap (the plan's intent) or a total cap that needs a manual reset.
+- Still outstanding from this subtask's original test list: the
+  OpenCode `/connect` + `/models` pass, which belongs with 00b/01 now
+  that the key lives in connector storage. The API-level proof above
+  stands in for "the account works."
+
 ## Risks / warnings
 
 - Slugs and availability are account-dependent (the v0 critique's core
