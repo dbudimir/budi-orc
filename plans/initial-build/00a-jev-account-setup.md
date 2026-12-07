@@ -65,6 +65,22 @@ TypeSafe signups themselves are open (no waitlist).
 - Box questions require `typesafe/jev-1.14` (1.13 errors on them).
   Only relevant if the visual work ever uses Box (09 currently doesn't).
 
+## Completion record (Dec 7, 2026)
+
+- **Done.** The jev-ping test ran green against the live Decisions
+  endpoint using the 00c key: the test prompt ("what does this function
+  do?") was classified **question, probability 1.0, confidence 1**; the
+  response named the exact build `typesafe/jev-1.14-20261014`, used 346
+  input tokens, and cost **$0.0000145**.
+- One format lesson, learned from a 400: each question needs a
+  `criteria` record mapping every option to a description, alongside
+  `instructions`. The working helper lives outside the repo with the
+  connector (`custom.openrouter/bin/openrouter.py`, command `jev-ping`);
+  subtask 05 builds the real client in-repo.
+- The account also sees all three Jev IDs via the decisions-filtered
+  catalog (`typesafe/jev-1.14`, `typesafe/jev-1.13`,
+  `~typesafe/jev-latest`).
+
 ## Test / done when
 
 - The test script runs green against the live Decisions endpoint and
