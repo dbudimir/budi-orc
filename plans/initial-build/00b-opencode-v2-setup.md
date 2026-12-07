@@ -20,6 +20,35 @@ findings in the parent plan. OpenCode is mid-migration, so the version is
 - Starting a session loads the hello-world plugin and its log line appears.
 - Reinstalling from the documented steps on a clean config reproduces both.
 
+## Completion record (Dec 7, 2026)
+
+- **Done (stable baseline).** OpenCode **1.19.6** installed from npm
+  (`opencode-ai@1.19.6`) on the build machine; `opencode --version`
+  reports 1.19.6. The pin lives in `tools/opencode-version.txt` and the
+  install steps in `plugin/README.md`.
+- **Hello-world verified end to end:** `plugin/hello-world.ts` copied
+  into a scratch project's `.opencode/plugin/`, server started with
+  `opencode serve`, session created over the API — the log shows both
+  the plugin-loaded line and `session created: ses_…`. Zero-dependency
+  plugin, written against the 1.19.6 Hooks API (`event` hook).
+- **Environment note (this VM):** `opencode run` against the free
+  built-in `opencode/…-free` models stalls for many minutes (the model
+  catalog fetch took ~5 minutes; a `run` never completed) — the free
+  Zen endpoint through this VM's proxy is the bottleneck, not OpenCode
+  startup, which logs `init` in under a second. Smoke tests on this
+  machine should use `opencode serve` + the API, as above. Real model
+  calls will go through OpenRouter (00c key), wired in later subtasks.
+
+## Dual-track note (decision 18, Dec 7, 2026)
+
+This subtask delivers the **stable baseline**: pinned 1.19.6, whose
+plugin API is the function-style Hooks API (`event`, `chat.message`,
+`experimental.chat.messages.transform`, …). The define-style V2 API is
+not in any stable release; it is spiked separately under subtask 00
+against a pinned exact snapshot, which decides the build target. The
+hello-world below is written against the stable API — it is the
+always-works baseline, not the presumed final API surface.
+
 ## Risks / warnings
 
 - V1→V2 churn: hook names and the catalog API have already broken once.

@@ -157,7 +157,7 @@ one key; it never enters this repo.
 | # | Subtask | Depends on | Status | Test in one line |
 | :-- | :--- | :--- | :--- | :--- |
 | 00a | [Jev access via OpenRouter](initial-build/00a-jev-account-setup.md) | 00c | Done (Dec 7, 2026) | Live Jev Choice call via the OpenRouter Decisions endpoint prints choice + probabilities + cost; no key in repo |
-| 00b | [OpenCode V2 setup](initial-build/00b-opencode-v2-setup.md) | — | Not started | Pinned version; hello-world plugin loads and logs |
+| 00b | [OpenCode V2 setup](initial-build/00b-opencode-v2-setup.md) | — | Done (Dec 7, 2026) | Pinned version; hello-world plugin loads and logs |
 | 00c | [OpenRouter account setup](initial-build/00c-openrouter-account-setup.md) | — (user signup) | Done (Dec 7, 2026) | Trivial prompt completes via OpenRouter; tier slugs visible to the account |
 | 00 | [Feasibility spike](initial-build/00-feasibility-spike.md) | 00a, 00b, 00c | Not started | Five demonstrations, pass/fail each |
 | 01 | [Verify script](initial-build/01-verify-script.md) | 00b, 00c | Not started | Live catalog pass; wrong-slug fixture fails |
