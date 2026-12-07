@@ -19,6 +19,76 @@ The original `opencode-openrouter-kit`, imported unchanged:
 - `docs/` — pricing/BYOK guide, harness/compaction notes, routing & prompt-cache playbook
 - `install.sh` — backs up `~/.config/opencode`, then copies the config in
 
+## How it works — target behavior
+
+The interception point is an **OpenCode plugin** that runs before any LLM call. The
+LLM orchestrator from v0 is no longer the front door — it's the fallback.
+
+```mermaid
+flowchart TD
+    A["User prompt in OpenCode"] --> B["Plugin intercepts<br/>(before any LLM call)"]
+    B --> C{"Rules fast-path"}
+    C -->|"@agent mention, explicit<br/>visual flag, obvious edit/question"| R["Route set"]
+    C -->|"ambiguous"| D["Jev decision call<br/>~140 ms · sees last message + tier<br/>descriptions, not the transcript"]
+    D --> E{"Confidence OK?"}
+    E -->|"yes"| R
+    E -->|"no · timeout · error"| F["LLM orchestrator (v0 agent)<br/>classifies as fallback"]
+    F --> R
+    R --> G["Route proposal shown:<br/>chain · tier · pinned model · visual loop on/off<br/>(approval only where configured)"]
+    G --> S["Scout — DeepSeek Flash<br/>read-only, returns a brief"]
+    S --> P{"Route"}
+    P -->|"feature / refactor"| PL["Planner — Opus → spec"]
+    P -->|"UI work"| DS["Designer — Opus → UI spec"]
+    P -->|"question only"| DONE
+    PL --> X["Executor — Sonnet<br/>edits + tests/lint"]
+    DS --> X
+    G -->|"scoped edit, no chain"| X
+    X --> V{"Visual loop on?"}
+    V -->|"yes"| VL["Dev server + screenshots"] --> DS2["Designer reviews shots"] -->|"tweaks"| X
+    V -->|"no"| DONE["Report: files changed, verification,<br/>tokens + cost line → logged"]
+    VL --> DONE
+```
+
+Step by step:
+
+1. **Intercept.** You type a prompt; the plugin sees it first. No model has been called
+   yet, so routing costs nothing so far.
+2. **Rules fast-path.** Obvious cases resolve in code with zero LLM/Jev calls: an
+   explicit `@agent` mention, a "with visuals / no visuals" instruction, an obvious
+   small edit, a pure codebase question.
+3. **Jev decides the ambiguous ones.** One call with the last message plus short
+   descriptions of the four routes; Jev returns a choice and probabilities. It never
+   sees the full transcript and never generates text.
+4. **Confidence gate.** Low confidence, a timeout, or an error sends the prompt to the
+   v0 LLM orchestrator, which classifies the slow way. The system degrades to v0
+   behavior, never to a dead end.
+5. **Proposal.** You see the chain, the tier, the pinned model that tier maps to
+   (item 3), and whether the visual loop is on — before any heavy tokens are spent.
+   Approvals apply only where configured (planner/designer routes above a size
+   threshold).
+6. **The chain runs on pinned models.** Scout (Flash) returns a *brief*, not a
+   transcript; planner/designer (Opus) turn it into a spec; executor (Sonnet) edits and
+   verifies. Each agent keeps its own session and warm prompt cache; only briefs and
+   specs cross the boundaries.
+7. **Inside every agent call, tool pruning applies:** Jev picks the tool schemas the
+   turn needs (protected core tools always included, selection stable for the whole
+   turn, full catalog on any doubt). See "Where else Jev can be leveraged," item 1.
+8. **Visual loop, if on:** the executor serves the app and screenshots the result; the
+   designer reviews the shots and sends tweaks back to the executor.
+9. **Escalation:** an executor failure goes to a Jev choice (retry / escalate to
+   planner / switch tier) once that candidate is built; until then the v0 two-failure
+   rule applies.
+10. **Report and log.** Files changed, verification results, and a token + cost line.
+    In the background throughout: OpenRouter enforces the monthly key cap and retries
+    fallback models — configuration, not code (see "Configure, don't build").
+
+**Worked example** — you type: *"add a dark-mode toggle to the settings page."*
+Rules can't settle it (UI work, unclear scope) → Jev picks the designer chain → the
+proposal shows `scout → designer → executor`, frontier/workhorse tiers, visual loop
+**on** (designer-route default) → Flash briefs the settings code → Opus specs the
+toggle → Sonnet implements and screenshots it → Opus reviews the shots and approves →
+report lands with the cost line. Your only touchpoints: the proposal, and the result.
+
 ## Agreed critique of v0 (from review, Dec 6 2026)
 
 1. **Facts are unsourced.** Model slugs, prices, session-cost estimates, and savings claims
