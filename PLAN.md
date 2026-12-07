@@ -101,6 +101,16 @@ platform already has. They become settings, verified once during setup:
     cache: Jev may decide on any call, but decisions are only *applied* at clean
     boundaries — tool catalogs are chosen per phase and locked for the session,
     in coarse bundles, serialized deterministically (initial-build.md, step 6).
+11. **Session continuity is a first-class plugin decision** (Dec 7, 2026),
+    made before routing: the plugin tracks the active task (route, phase,
+    pinned model, locked catalog hash, files in play, open loops, status).
+    Explicit user signals win; strong deterministic signals decide in code;
+    otherwise a Jev continuity call decides from a code-built feature packet
+    (the active task's brief, never the transcript) over
+    continue-same-phase / continue-next-phase / new-task. Defaults are
+    state-dependent: open task → continue, reported task → new task. A
+    continuation changes nothing — same agent, model, and catalog. Full spec
+    in initial-build.md under build step 2.
 
 ## Open questions
 

@@ -48,7 +48,10 @@ flowchart TD
     A["User prompt in OpenCode"] --> B["Plugin intercepts<br/>(before any LLM call)"]
     B --> C{"Explicit intent?<br/>@agent mention or<br/>explicit visual flag"}
     C -->|"yes — rules only,<br/>Jev is never consulted"| R["Route set"]
-    C -->|"no"| RC["Rules check<br/>(obvious edit / pure question<br/>checklist — see step 2)"]
+    C -->|"no"| SC{"Session check<br/>continuation of the<br/>active task?"}
+    SC -->|"yes — strong signal<br/>or Jev continuity call"| RES["Resume active task<br/>same agent · same pinned model ·<br/>same locked tool catalog<br/>(no re-route, no re-prune)"]
+    RES -->|"rejoins at<br/>current phase"| X
+    SC -->|"no — new task"| RC["Rules check<br/>(obvious edit / pure question<br/>checklist — see step 2)"]
     RC --> D["JEV — Routing<br/>runs on every non-explicit prompt<br/>~140 ms · sees last message + route<br/>descriptions, not the transcript"]:::jev
     D --> E{"Did a rule<br/>already decide?"}
     E -->|"yes — SHADOW MODE:<br/>rule wins, Jev's answer<br/>is logged, not used"| R
@@ -101,7 +104,11 @@ Step by step:
 2. **Explicit intent bypasses Jev entirely.** An `@agent` mention or an
    explicit "with visuals / no visuals" flag is intent the user stated — rules
    set the route/flag in code and Jev is never consulted on it.
-3. **Everything else: rules check + a Jev call, in shadow mode.** The rules
+3. **Session check, then — for new tasks only — rules check + a Jev call, in
+   shadow mode.** First the plugin asks whether this prompt continues the
+   active task (spec: "Session continuity" under build step 2). A continuation
+   resumes the current phase untouched — same agent, model, and locked
+   catalog, no re-route. Only a new task continues down this step. The rules
    checklist still runs (obvious small edit, pure codebase question — every
    box must pass, any veto kills it), and Jev is called too: one call with the
    last message plus short descriptions of the four routes, returning a choice
@@ -196,6 +203,95 @@ calls; all other prompts produce a logged Jev routing decision (shadow mode);
 ambiguous prompts route via Jev; a Jev timeout/error demonstrably falls back
 to the LLM orchestrator; route proposals show chain, tier, pinned model, and
 visual-loop state before heavy spend.
+
+#### Session continuity — continuation vs. new task (critical)
+
+Routing is per *task*, but a session outlives a task. Getting this decision
+wrong in either direction is expensive: treating a follow-up as a new task
+re-runs scout/planner and torches the cache; treating a new task as a
+follow-up drags an unrelated context into the wrong agent on the wrong model.
+This is therefore a first-class decision in the plugin, made **before**
+routing, with its own spec.
+
+**Session state the plugin maintains** (per OpenCode session):
+
+- `active_task`: id, route chain, status (`in-progress` / `awaiting-user` /
+  `reported`), and the brief that created it
+- current phase + agent, and that phase's pinned model
+- the locked tool bundle and a hash of the serialized catalog (the cache
+  prefix identity)
+- `files_in_play`: files read or edited by the active task, plus symbols named
+- open loops: verification failing, visual review pending, a question the
+  agent asked the user
+
+**Decision order:**
+
+1. **Explicit user signals win, always.** "New task", "different thing",
+   "same task, but…", an `@agent` mention for a different agent, `/compact`,
+   or starting a new session. No detector overrides the user.
+2. **Strong deterministic signals decide in code** (Jev shadow-logged):
+   - *Continuation:* the prompt answers a question the agent asked (incl.
+     bare approvals — "yes", "go ahead"); it references the active task's
+     output with no new target ("that", "it", "there", corrections and
+     feedback on the last result); every file/symbol it names is in
+     `files_in_play`; follow-up verbs (also, tweak, undo, revert, retry,
+     again, instead) with no new goal object; it arrives while an open loop
+     exists (failing verification, pending visual review) and speaks to it.
+   - *New task:* the previous task's status is `reported` **and** the prompt
+     names a target outside `files_in_play` with a new goal; or it names no
+     file in play and a goal object unrelated to the active brief.
+3. **No strong signal → Jev continuity call.** This is a variant of the
+   routing call, not a fifth Jev use: Jev still never sees the transcript.
+   The plugin sends a *feature packet* built by code — the new prompt, the
+   active task's brief (not its transcript), `files_in_play`, task status,
+   and open loops — with a closed option set: `continue-same-phase`,
+   `continue-next-phase`, `new-task`.
+4. **Safe defaults on low confidence / Jev failure** (state-dependent, by
+   design): if the active task is still open (`in-progress` /
+   `awaiting-user`), default to **continue** — a wrong continue is cheap to
+   correct at the next boundary, a wrong re-route pays a full cache rebuild
+   and a redundant scout pass. If the active task is `reported`, default to
+   **new task** — a wrong continue pollutes a finished context.
+
+**What each outcome does:**
+
+- **Continue, same phase:** same agent, same pinned model, same locked
+  catalog, byte-identical prefix. No re-route, no re-prune, no new proposal
+  (a one-line "continuing: executor · Sonnet · catalog locked" note only).
+- **Continue, next phase:** the chain's planned progression (scout →
+  planner → executor). This is a clean boundary: new phase = new agent
+  session, its own locked catalog and pinned model, brief/spec carries over.
+- **New task:** the active task is closed in the log. Full routing (rules +
+  Jev) runs. A new task does **not** automatically mean a new model — if it
+  routes to the same agent/tier with the same bundle, the prefix cache is
+  still valid and is reused; the proposal notes when a model/catalog change
+  *will* cost a rebuild. For an unrelated new task in a long session, the
+  proposal may recommend `/compact` or a fresh session to keep the context
+  clean — a recommendation, never automatic.
+
+**Worked pairs:**
+
+- "add a dark-mode toggle to the settings page" → …task runs… →
+  **"make the toggle remember the choice"** → *continue, same phase*
+  (target in play, no new goal object).
+- …same task… → **"now spec out the billing page redesign"** → *new task*
+  (new target outside files in play, new goal; routes fresh, designer chain).
+- …task reported… → **"the toggle label wraps on mobile, fix that"** →
+  *continue* by explicit reference to the finished task's output — it reopens
+  as a linked follow-up on the same agent/model rather than a cold re-route.
+- **"yes"** after the agent asked "apply the migration?" → *continue*
+  (answer to an open question beats every other signal).
+
+**Logging & measurement.** Every continuity decision is logged with its
+signals (which deterministic rule fired, or the Jev feature packet +
+probabilities) alongside the session's cache tokens, so a misclassification
+can be traced to the signal that caused it and the checklist tuned from real
+cases — same shadow-mode discipline as routing.
+
+*Continuity done when:* the worked pairs above classify as specified; a
+continuation turn's prefix hash is identical to the previous turn's; and a
+misclassified prompt can be corrected by the user ("new task" / "same task")
+with the correction logged as a tuning case.
 
 ### 3. Model tiers — user-pinned, never price-sorted
 
