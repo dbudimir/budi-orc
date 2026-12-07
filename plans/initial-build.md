@@ -1,0 +1,242 @@
+# Initial build
+
+**Status: the focus.** This is the first build of budi-orc — nothing in
+[backlog.md](backlog.md) is in scope until this ships and is in real use.
+
+budi-orc is a multi-model coding setup on **OpenCode + OpenRouter**: cheap models
+do the legwork, frontier models do the thinking, a workhorse model does the
+building. The goal is token efficiency on a **$200/month metered budget**
+(separate from any flat-rate plan) *without* giving up the ability to make
+good stuff.
+
+## Scope
+
+### In
+
+1. **Verify script** — make the facts self-checking.
+2. **Routing plugin** — rules fast-path + Jev for ambiguous prompts, LLM
+   orchestrator as fallback only.
+3. **Model tiers** — Best of Breed pins in a `{active, pool}` config structure.
+4. **Tool-catalog pruning (Jev)** — built alongside routing.
+5. **Plan quality gate (Jev)** — spec completeness check before execution.
+6. **Verification triage (Jev)** — choose the verification level from the diff.
+7. **Visual loop** — designer routes only, user-controlled.
+8. **Cache guidance fix** — drop the bad v0 advice, keep the good rules.
+9. **Configure, don't build** — the OpenRouter settings checklist (see root
+   PLAN.md): fallback models, monthly key cap, cost-over-time from OpenRouter
+   usage data, plus a one-line token + cost note in the executor's report.
+
+### Out (see backlog.md)
+
+- Jev: escalation calls, tier selection inside a role, compaction timing,
+  parallel workstream fan-out, budget pacing, visual-loop triage.
+- Gateway auto-routing / cheapest-provider sorting — rejected outright, not
+  backlogged. Model choice stays with the user; cheapest is an input, never
+  the objective.
+- A CLI wrapper for cycling tier models — plain config edits are enough for v1.
+
+## How it works — target behavior
+
+The interception point is an **OpenCode plugin** that runs before any LLM call.
+The LLM orchestrator from v0 is no longer the front door — it's the fallback.
+
+```mermaid
+flowchart TD
+    A["User prompt in OpenCode"] --> B["Plugin intercepts<br/>(before any LLM call)"]
+    B --> C{"Rules fast-path"}
+    C -->|"@agent mention, explicit<br/>visual flag, obvious edit/question"| R["Route set"]
+    C -->|"ambiguous"| D["Jev decision call<br/>~140 ms · sees last message + tier<br/>descriptions, not the transcript"]
+    D --> E{"Confidence OK?"}
+    E -->|"yes"| R
+    E -->|"no · timeout · error"| F["LLM orchestrator (v0 agent)<br/>classifies as fallback"]
+    F --> R
+    R --> G["Route proposal shown:<br/>chain · tier · pinned model · visual loop on/off<br/>(approval only where configured)"]
+    G --> S["Scout — DeepSeek Flash<br/>read-only, returns a brief"]
+    S --> P{"Route"}
+    P -->|"feature / refactor"| PL["Planner — Opus → spec"]
+    P -->|"UI work"| DS["Designer — Opus → UI spec"]
+    P -->|"question only"| DONE
+    PL --> X["Executor — Sonnet<br/>edits + tests/lint"]
+    DS --> X
+    G -->|"scoped edit, no chain"| X
+    X --> V{"Visual loop on?"}
+    V -->|"yes"| VL["Dev server + screenshots"] --> DS2["Designer reviews shots"] -->|"tweaks"| X
+    V -->|"no"| DONE["Report: files changed, verification,<br/>tokens + cost line → logged"]
+    VL --> DONE
+```
+
+Step by step:
+
+1. **Intercept.** You type a prompt; the plugin sees it first. No model has been
+   called yet, so routing costs nothing so far.
+2. **Rules fast-path.** Obvious cases resolve in code with zero LLM/Jev calls:
+   an explicit `@agent` mention, a "with visuals / no visuals" instruction, an
+   obvious small edit, a pure codebase question.
+3. **Jev decides the ambiguous ones.** One call with the last message plus
+   short descriptions of the four routes; Jev returns a choice and
+   probabilities. It never sees the full transcript and never generates text.
+4. **Confidence gate.** Low confidence, a timeout, or an error sends the prompt
+   to the v0 LLM orchestrator, which classifies the slow way. The system
+   degrades to v0 behavior, never to a dead end.
+5. **Proposal.** You see the chain, the tier, the pinned model that tier maps
+   to, and whether the visual loop is on — before any heavy tokens are spent.
+   Approvals apply only where configured (planner/designer routes above a size
+   threshold).
+6. **The chain runs on pinned models.** Scout (Flash) returns a *brief*, not a
+   transcript; planner/designer (Opus) turn it into a spec; executor (Sonnet)
+   edits and verifies. Each agent keeps its own session and warm prompt cache;
+   only briefs and specs cross the boundaries.
+7. **Inside every agent call, tool pruning applies:** Jev picks the tool
+   schemas the turn needs (protected core tools always included, selection
+   stable for the whole turn, full catalog on any doubt).
+8. **Visual loop, if on:** the executor serves the app and screenshots the
+   result; the designer reviews the shots and sends tweaks back to the executor.
+9. **Escalation (v1 rule):** the v0 two-failure rule applies. Jev-based
+   escalation is a backlog item, to be designed once we have real failure data.
+10. **Report and log.** Files changed, verification results, and a token + cost
+    line. In the background throughout: OpenRouter enforces the monthly key cap
+    and retries fallback models — configuration, not code.
+
+**Worked example** — you type: *"add a dark-mode toggle to the settings page."*
+Rules can't settle it (UI work, unclear scope) → Jev picks the designer chain →
+the proposal shows `scout → designer → executor`, frontier/workhorse tiers,
+visual loop **on** (designer-route default) → Flash briefs the settings code →
+Opus specs the toggle → Sonnet implements and screenshots it → Opus reviews the
+shots and approves → report lands with the cost line. Your only touchpoints:
+the proposal, and the result.
+
+## Build steps, in order
+
+### 1. Verify script — make the facts self-checking
+
+A script that queries the OpenRouter model API, confirms every slug referenced
+in `config/` exists, and pulls current pricing. Run it in CI on a schedule so
+slug/price drift surfaces as an issue instead of a broken session. Date-stamp
+doc 01 and generate its price table from this check.
+
+*Done when:* the script passes against the live catalog, every slug in
+`config/` is confirmed (or corrected), the family table in step 3 has no
+provisional entries left, and pricing in the docs traces to the script output.
+
+### 2. Routing plugin — rules first, Jev behind a confidence threshold
+
+The plugin skeleton: deterministic rules for the obvious cases, the Jev call
+for ambiguous ones, orchestrator fallback on error or low confidence.
+
+*Done when:* `@agent` mentions, obvious small edits, and question-shaped
+prompts route with zero LLM/Jev calls; ambiguous prompts route via Jev; a Jev
+timeout/error demonstrably falls back to the LLM orchestrator; route proposals
+show chain, tier, pinned model, and visual-loop state before heavy spend.
+
+### 3. Model tiers — user-pinned, never price-sorted
+
+Work is organized into three capability tiers — **small, medium, large** — and
+every family offers a model at each size. Each tier is pinned to one *active*
+model in config, with a *pool* of comparable models it can be swapped through
+at any time.
+
+**Family proposals** (slugs provisional until the verify script, step 1,
+confirms them against the live catalog):
+
+| Family | Small (scout) | Medium (workhorse) | Large (frontier) |
+| :--- | :--- | :--- | :--- |
+| Claude | Haiku 5.5 | Sonnet 5.5 | Opus 5.5 |
+| OpenAI | GPT-6 Luna | GPT-6.1/6.2 Sol | GPT-6.2 |
+| Google | *(flash-class, to confirm)* | Gemini 4 Hydrogen | Gemini 4 Neon |
+| DeepSeek / open | DeepSeek V4.1 Flash | open-model pool | — |
+
+**Starting pins — "Best of Breed" (chosen Dec 6, 2026):**
+
+- **Scout: DeepSeek V4.1 Flash** (pool: Haiku 5.5, GPT-6 Luna). Scouting is
+  mechanical — grep, read, summarize — so the near-free model takes it, and
+  brief quality gets checked downstream. Haiku is the fallback if Flash's
+  briefs come back sloppy.
+- **Workhorse: Claude Sonnet 5.5** (pool: GPT-6.1/6.2 Sol, Gemini 4 Hydrogen).
+  This tier carries ~70% of token volume, so it gets the best coding judgment
+  per dollar — and it's the tier worth cycling through its pool over real tasks
+  to compare cost and feel.
+- **Frontier: Claude Opus 5.5** (pool: Gemini 4 Neon, GPT-6.2). Planning and
+  design stay on Opus, where taste lives. Neon is the alternate for second
+  opinions and very-large-context planning passes.
+
+**Mix and match (a requirement, not an afterthought):**
+
+- Each tier in config is `{ active: <slug>, pool: [<comparable slugs>] }`.
+  Cycling a tier to another model in its pool is a one-line change to `active`.
+- Pools hold only *comparable* models (same capability class), so a swap never
+  silently changes what a tier can do.
+- The router (rules + Jev) chooses the **tier**, never the model. Which model
+  fills a tier is the user's call, changed only by editing config —
+  deliberately, never automatically, never by price.
+- Swaps take effect at a clean boundary (new session or post-`/compact`), per
+  the cache rules in step 7 — cycling mid-session would torch the prompt cache.
+- No `openrouter/auto`, no cross-model price sorting. OpenRouter provider
+  settings may prefer a provider *for the pinned model* (e.g. by latency or
+  reliability), but the model itself is never substituted for a cheaper one.
+
+*Done when:* config expresses all three tiers as `{active, pool}` with the
+Best of Breed pins, and a pool swap is a one-line config edit that takes effect
+on the next session.
+
+### 4. Jev in the initial build — three uses beyond routing
+
+Guardrails for every Jev use: closed option sets only, confidence thresholds
+with a safe default, code makes the final call, and every decision gets logged
+alongside the executor's cost line — so we can measure whether Jev's calls
+actually pay.
+
+**a. Tool-catalog pruning.** Coding harnesses resend every tool schema on
+every call. Jev sends only the tools a turn needs (precedent: SuperQode's
+OpenCode eval, 10 → 6 tools, ~64% average catalogue reduction, 100%
+required-tool recall). Protected core tools are always included, the selection
+is stable for the whole turn, and any doubt means the full catalog.
+
+**b. Plan quality gate.** Jev scores the planner's/designer's spec for
+completeness (files named, types pinned, verification steps present) before
+the executor burns tokens on it; a low score sends it back with the gaps
+listed.
+
+**c. Verification triage.** Given the diff's shape, Jev chooses: targeted
+tests, full suite, or tests + type-check + lint. Spend verification tokens
+where the risk is; default to the fuller check on any doubt.
+
+*Done when:* all three are live behind their confidence thresholds, every Jev
+decision is in the log with its probabilities, and a Jev outage degrades all
+three to their safe defaults (full catalog / gate passes with a note / full
+verification).
+
+### 5. Visual loop — designer stays frontier, loop is user-controlled
+
+The designer stays on the frontier model. For UI routes, the executor starts
+the dev server and screenshots the result (Playwright); screenshots go in its
+report, and the designer iterates from them. Spec → implement → *look* → tweak.
+
+- **Explicit instruction wins.** "With visuals" / "no visuals" in the prompt
+  (or an equivalent flag) forces the loop on or off for that task.
+- **Default:** on for designer routes, off for everything else.
+- **Jev may recommend** flipping the default for a given task, but a
+  recommendation never overrides an explicit instruction — and the route
+  proposal shows which way the loop is set before work starts.
+
+*Done when:* a designer-route task produces screenshots in its report and at
+least one designer review pass over them, and an explicit "no visuals"
+instruction demonstrably skips the loop.
+
+### 6. Cache guidance fix
+
+Drop the "don't pause" rule (it optimized the user's thinking time for a
+5-minute cache TTL). Prefer the longer Anthropic cache TTL where OpenRouter
+offers it. Keep: sticky model within a phase, switch only at clean boundaries
+(post-`/compact` or fresh session), briefs not transcripts at handoffs.
+
+*Done when:* the docs/config reflect the new rules and the "don't pause"
+advice is gone everywhere it appeared.
+
+## Working method
+
+- Changes land on branches and ship as PRs; nothing goes straight to `main`.
+- First build step is the verify script (step 1 above).
+- Docs get date-stamps; any number in a doc must trace to the verify script or
+  a named source.
+- Success is judged on general cost over time, from OpenRouter's usage data —
+  no per-PR metric.

@@ -1,0 +1,84 @@
+# Backlog — enhancements
+
+Ideas that are **not** in the initial build. An item moves into
+[initial-build.md](initial-build.md) (or a later plan) only by a deliberate
+decision, not by drift. Roughly in expected-value order within each section.
+
+## Jev enhancements
+
+Jev's pattern — a fast, cheap, closed-set decision with probabilities, where
+code keeps the final say — fits several more points in the pipeline. These six
+candidates were reviewed Dec 7, 2026 and deliberately deferred:
+
+1. **Escalation calls.** Replace the executor's fixed "two failures, then stop"
+   rule with a Jev choice over the failure's features: retry, escalate to
+   planner, or switch model tier. The fixed rule stays as the fallback.
+   *Why deferred:* needs real failure data from the initial build to design
+   and tune against; a bad escalation policy could loop or escalate too
+   eagerly. First candidate for promotion once the initial build is in use.
+
+2. **Tier selection inside a role.** Executor tasks vary in difficulty; Jev
+   can pick which pinned tier a task belongs to — the TrueFoundry
+   simple/medium/complex pattern, one level down. (Jev picks the tier; the
+   tier's model stays user-pinned.)
+   *Why deferred:* overlaps routing in v1, and under-powering a hard edit costs
+   more in rework than it saves. Revisit once routing has proven itself.
+
+3. **Verification / plan-gate tuning from logs.** Not a new Jev call — using
+   the decision logs the initial build produces to tune the thresholds of the
+   plan quality gate and verification triage, and to validate whether Jev's
+   calls actually pay.
+   *Why deferred:* there is no log data to tune from yet.
+
+4. **Compaction timing.** Instead of a fixed context-% threshold, Jev scores
+   whether the session is worth compacting now, at the next clean boundary, or
+   not yet.
+   *Why deferred:* marginal, hard-to-measure payoff for v1.
+
+5. **Parallel workstream fan-out.** For multi-part tasks, Jev answers the
+   triage questions in one fan-out request: which subtasks are independent,
+   which conflict on the same files, what order to run them. (The jev-router
+   MCP project is a working example of this pattern.)
+   *Why deferred:* highest complexity of the candidates — it also requires
+   parallel execution infrastructure that does not exist yet. A v2 feature.
+
+6. **Budget pacing.** A score for "does this task warrant frontier spend given
+   the remaining monthly budget?" Advisory only — the cap itself is an
+   OpenRouter key limit.
+   *Why deferred:* no spend patterns to pace against yet, and quality should
+   not be throttled on a guess. May end up as a dashboard instead of a Jev call.
+
+7. **Visual-loop triage.** Jev's Box primitive localizes regions in an image —
+   a candidate for pointing at *where* in a screenshot the layout broke,
+   feeding the designer's next iteration.
+   *Why deferred:* depends on the visual loop existing and being proven, and
+   the frontier designer can already see the screenshot itself. Revisit once
+   the loop is in real use.
+
+## Other enhancements
+
+- **Tier-cycling CLI.** A tiny wrapper (`budi-orc tier workhorse use openai/…`)
+  to make cycling a tier through its pool one command instead of a config edit.
+  Plain config edits are enough for v1.
+- **Google small-tier model.** The family table's Google/small slot is
+  unfilled. The verify script (initial build, step 1) confirms the real
+  flash-class slug; if no comparable model exists, the slot stays empty by
+  design — pools hold only comparable models.
+- **Pool tuning.** Once the verify script confirms real slugs and the initial
+  build is in use, cycle the workhorse tier through its pool (Sonnet → Sol →
+  Hydrogen) over real tasks and record cost/feel before changing any pin.
+
+## Rejected — not backlog
+
+These were considered and closed. Do not re-pitch them without new evidence:
+
+- **Gateway auto-routing** (OpenRouter's auto-router, price-sorted provider
+  routing). Hands model choice to the platform and optimizes for cheapest.
+  Model families are pinned per tier by the user; cheapest is an input, never
+  the objective, and nothing auto-substitutes a cheaper model.
+- **Building fallback chains, spend-cap enforcement, or cost accounting.**
+  OpenRouter already provides all three — they are configuration, verified
+  once during setup (see "Configure, don't build" in the root PLAN.md).
+- **Daily spend caps.** Monthly cap only (decided Dec 6, 2026); OpenRouter
+  credits roll over, so an unspent month isn't lost.
+- **A per-PR / per-task success metric.** Success is general cost over time.
