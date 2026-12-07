@@ -114,3 +114,28 @@ never learned automatically.
 - The sensitive-file veto demonstrably routes a `package.json` edit through
   Jev.
 - `@agent` mentions and explicit visual flags route with zero Jev calls.
+
+## Completion record (Dec 7, 2026)
+
+- **Done.** Core in `plugin/core/` (`rules.ts` classifier, `index.ts`
+  orchestrator with the decider seam for 05, `adapter.ts` host-neutral
+  interface, `types.ts`); OpenCode V2 adapter in
+  `plugin/adapters/opencode.ts`; entry in `plugin/budi-orc.ts`;
+  lexicon/ceilings in `config/rules.json`.
+- **Unit tests: 26/26 pass** (`bun test plugin/core/`) — fixture
+  prompts classify exactly as specced, including the sensitive-file
+  veto (a `package.json` edit is decider-bound), the placeholder-value
+  failure ("rename … to something better"), the rename reference
+  ceiling, diagnostic questions, and zero decider calls for explicit
+  `@agent` mentions, visual flags, and rule routes (counting-stub
+  decider).
+- **Live proof (pinned 2.4.5, Dec 7, 2026):** the plugin loaded in a
+  test project; "what does a hash map do?" routed scout →
+  `deepseek/deepseek-v4.1-flash` and answered on it; "rename `getUser`
+  to `fetchUser` in src/api.ts" routed executor → workhorse →
+  `anthropic/claude-sonnet-5.5`. One integration bug found and fixed:
+  OpenRouter slugs are the full model id under provider `openrouter`
+  (splitting at the first slash misroutes to a nonexistent provider).
+- Decider-bound prompts currently log and dispatch on the
+  user-selected model — the designed fallback; subtask 05 replaces
+  the stub decider with Jev.

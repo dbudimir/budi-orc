@@ -161,7 +161,7 @@ one key; it never enters this repo.
 | 00c | [OpenRouter account setup](initial-build/00c-openrouter-account-setup.md) | — (user signup) | Done (Dec 7, 2026) | Trivial prompt completes via OpenRouter; tier slugs visible to the account |
 | 00 | [Feasibility spike](initial-build/00-feasibility-spike.md) | 00a, 00b, 00c | Done (Dec 7, 2026) | Five demonstrations, pass/fail each |
 | 01 | [Verify script](initial-build/01-verify-script.md) | 00b, 00c | Done (Dec 7, 2026) | Live catalog pass; wrong-slug fixture fails |
-| 02 | [Model tiers config](initial-build/02-model-tiers-config.md) | 01 | In progress | `{active, pool}` validates; one-line swap + verify still passes |
+| 02 | [Model tiers config](initial-build/02-model-tiers-config.md) | 01 | Done (Dec 7, 2026) | `{active, pool}` validates; one-line swap + verify still passes |
 | 03 | [Routing plugin: core + rules](initial-build/03-routing-plugin-rules.md) | 00, 02 | Not started | Fixture prompts classify exactly as specced (unit tests, no Jev) |
 | 04 | [Session continuity](initial-build/04-session-continuity.md) | 03 | Not started | Fixture state+prompt pairs; continuation prefix hash identical |
 | 05 | [Jev routing — shadow mode](initial-build/05-jev-routing-shadow.md) | 00a, 03, 04 | Not started | Shadow agreement report over the same fixtures |
