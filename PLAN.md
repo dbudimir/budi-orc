@@ -172,6 +172,23 @@ platform already has. They become settings, verified once during setup:
     in 00a (its IDs differ: `jev-1.14.0`; its signup is open, but its
     Turnstile rejected this project's automated browser on Dec 7, 2026).
     W14 in the parent plan is resolved accordingly.
+18. **Dual-track on the OpenCode plugin API** (user, Dec 7, 2026): the
+    define-style "V2" plugin API (`Plugin.define`, `ctx.session.hook`)
+    exists only in snapshot/next builds — no stable release carries it
+    (verified Dec 7, 2026 against `@opencode-ai/plugin` 1.19.6, whose
+    API is the function-style Hooks API). The project still builds
+    *toward* V2, because its first-class prompt intercept-and-await and
+    ask-user hold are this design's two riskiest needs. Strategy:
+    (a) subtask 00's spike runs FIRST against a pinned exact V2 snapshot
+    version, testing the riskiest demos (intercept+await, ask-user hold)
+    before anything else is built; (b) all plugin logic sits behind a
+    thin adapter layer, so our routing/continuity code never touches
+    OpenCode's API directly and an API migration is an adapter swap;
+    (c) the stable 1.19.6 install + hello-world remains the always-works
+    baseline; (d) V2 snapshot upgrades are deliberate, scheduled events,
+    never automatic. If the V2 spike passes, the pinned snapshot becomes
+    the build target; if it fails, the build proceeds on the 1.19.6
+    Hooks API behind the same adapter.
 
 ## Open questions
 
