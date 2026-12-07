@@ -7,7 +7,7 @@ describe("05 packet building", () => {
     const { state, questions } = buildPacket({ prompt: long, sessionActive: false })
     expect(state).toContain("[truncated]")
     expect(state.length).toBeLessThan(2300)
-    expect(Object.keys(questions)).toEqual(["route", "visual"])
+    expect(Object.keys(questions)).toEqual(["route", "visual", "bundle"])
   })
 
   test("active session adds the continuity question and brief", () => {

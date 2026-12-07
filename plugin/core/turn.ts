@@ -29,6 +29,7 @@ export interface TurnResult {
   finalRoute: string
   jevCalled: boolean
   jevCostUsd?: number
+  jevAnswers?: JevAnswers
   shadowAgreement?: boolean
   visualRecommended: boolean
 }
@@ -113,6 +114,7 @@ export async function routeTurn(
       finalRoute: session!.activeTask!.agent,
       jevCalled: !!answers,
       jevCostUsd: answers?.costUsd,
+      jevAnswers: answers,
       visualRecommended: answers?.answers.visual?.choice === "capture",
     }
   }
@@ -145,6 +147,7 @@ export async function routeTurn(
     finalRoute,
     jevCalled: !!answers,
     jevCostUsd: answers?.costUsd,
+    jevAnswers: answers,
     shadowAgreement,
     visualRecommended: answers?.answers.visual?.choice === "capture",
   }

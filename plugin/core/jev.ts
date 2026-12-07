@@ -10,6 +10,8 @@ export interface JevAnswer {
   choice: string
   probabilities: Record<string, number>
   confidence: number
+  /** Set for Score questions: a position across the criteria legend (0..n-1). */
+  score?: number
 }
 
 export interface JevAnswers {
@@ -73,6 +75,18 @@ export function buildPacket(ctx: PacketContext): { state: string; questions: Rec
         none: "No visual verification is useful for this prompt",
       },
     },
+    bundle: {
+      type: "choice",
+      instructions: "Which tool bundle does this task's phase need?",
+      criteria: {
+        "files-search": "Read-only investigation: read, search and find files only",
+        edit: "File editing with search, no shell access",
+        "edit-shell": "File editing plus shell commands and execution",
+        web: "Web research: fetch and search the web plus read local files",
+        delegation: "Planning/coordination: editing, shell, skills and sub-agents",
+        full: "The complete tool catalog, nothing removed",
+      },
+    },
   }
   if (ctx.sessionActive) {
     questions.continuity = {
@@ -91,6 +105,7 @@ export function parseAnswers(json: any): JevAnswers {
       choice: v.choice,
       probabilities: v.probabilities ?? {},
       confidence: v.confidence ?? 0,
+      score: typeof v.score === "number" ? v.score : undefined,
     }
   }
   return { answers, costUsd: json?.usage?.cost, model: json?.model }
