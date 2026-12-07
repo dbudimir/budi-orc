@@ -51,6 +51,9 @@ flowchart TD
     C -->|"no"| SC{"Session check<br/>continuation of the<br/>active task?"}
     SC -->|"yes — strong signal<br/>or Jev continuity call"| RES["Resume active task<br/>same agent · same pinned model ·<br/>same locked tool catalog<br/>(no re-route, no re-prune)"]
     RES -->|"rejoins at<br/>current phase"| X
+    SC -->|"ambiguous — no strong signal,<br/>Jev low-confidence or down"| ASK["ASK THE USER<br/>continue or new task?<br/>(state-dependent lean shown<br/>as the suggested answer)"]
+    ASK -->|"continue"| RES
+    ASK -->|"new task"| RC
     SC -->|"no — new task"| RC["Rules check<br/>(obvious edit / pure question<br/>checklist — see step 2)"]
     RC --> D["JEV — Routing<br/>runs on every non-explicit prompt<br/>~140 ms · sees last message + route<br/>descriptions, not the transcript"]:::jev
     D --> E{"Did a rule<br/>already decide?"}
@@ -116,7 +119,10 @@ Step by step:
    text. If a rule decided the prompt, **the rule wins and Jev's answer is
    logged only** (shadow mode). If no rule decided it, Jev's answer routes
    the prompt. Shadow mode ends only when the logged agreement/accuracy rate
-   on real prompts justifies promoting Jev — see build step 2.
+   on real prompts justifies promoting Jev — see build step 2. And if the
+   continuity call itself is the ambiguous part — no strong signal, Jev
+   unsure — the system asks you, Continue or New task, instead of guessing
+   (the one deliberate approval pause in the design).
 4. **Confidence gate.** Where Jev is the decider, low confidence, a timeout,
    or an error sends the prompt to the v0 LLM orchestrator, which classifies
    the slow way. The system degrades to v0 behavior, never to a dead end.
@@ -246,12 +252,20 @@ routing, with its own spec.
    active task's brief (not its transcript), `files_in_play`, task status,
    and open loops — with a closed option set: `continue-same-phase`,
    `continue-next-phase`, `new-task`.
-4. **Safe defaults on low confidence / Jev failure** (state-dependent, by
-   design): if the active task is still open (`in-progress` /
-   `awaiting-user`), default to **continue** — a wrong continue is cheap to
-   correct at the next boundary, a wrong re-route pays a full cache rebuild
-   and a redundant scout pass. If the active task is `reported`, default to
-   **new task** — a wrong continue pollutes a finished context.
+4. **Ambiguous → ask the user (decided Dec 7, 2026).** There is no silent
+   default. If no strong signal fired and Jev is low-confidence, timed out,
+   or down, the plugin pauses before routing and asks — one line, one tap:
+   it names the active task, shows Jev's lean with its probabilities if it
+   has one, and offers **Continue** / **New task**. The state-dependent lean
+   survives as the *suggested* answer, not a decision: an open task suggests
+   Continue (a wrong re-route pays a full cache rebuild and a redundant
+   scout pass); a `reported` task suggests New task (a wrong continue
+   pollutes a finished context). Until the user answers, the prompt is
+   parked as `awaiting-user` and no model tokens are spent on it. The answer
+   is an explicit user signal — the strongest kind — and is logged as a
+   tuning case. This is the one deliberate exception to the "no approval
+   pause" rule: it fires only on genuine continuity ambiguity, which the
+   shadow-mode logs will let us count and drive down over time.
 
 **What each outcome does:**
 

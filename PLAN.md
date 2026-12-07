@@ -107,10 +107,17 @@ platform already has. They become settings, verified once during setup:
     Explicit user signals win; strong deterministic signals decide in code;
     otherwise a Jev continuity call decides from a code-built feature packet
     (the active task's brief, never the transcript) over
-    continue-same-phase / continue-next-phase / new-task. Defaults are
-    state-dependent: open task → continue, reported task → new task. A
+    continue-same-phase / continue-next-phase / new-task. A
     continuation changes nothing — same agent, model, and catalog. Full spec
     in initial-build.md under build step 2.
+12. **Continuity ambiguity asks the user** (Dec 7, 2026, superseding the
+    state-dependent silent defaults proposed in decision 11's spec): when no
+    strong signal fires and the Jev continuity call is low-confidence or
+    unavailable, the plugin pauses and asks — Continue or New task — with the
+    state-dependent lean (open task → Continue, reported task → New task)
+    shown only as the suggested answer. The prompt parks as `awaiting-user`
+    with no model tokens spent until the user answers; the answer is logged
+    as a tuning case.
 
 ## Open questions
 
