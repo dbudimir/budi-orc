@@ -10,14 +10,14 @@ and every family offers a model at each size. Each tier is pinned to one
 swapped through at any time. Each tier in config is
 `{ active: <slug>, pool: [<comparable slugs>] }`.
 
-**Family proposals** (slugs provisional until 01 confirms them):
+**Family table** (slugs verified by 01 against the live catalog, Dec 7, 2026):
 
 | Family | Small (scout) | Medium (workhorse) | Large (frontier) |
 | :--- | :--- | :--- | :--- |
-| Claude | Haiku 5.5 | Sonnet 5.5 | Opus 5.5 |
-| OpenAI | GPT-6 Luna | GPT-6.1/6.2 Sol | GPT-6.2 |
-| Google | *(flash-class, to confirm)* | Gemini 4 Hydrogen | Gemini 4 Neon |
-| DeepSeek / open | DeepSeek V4.1 Flash | open-model pool | — |
+| Claude | `anthropic/claude-haiku-5.5` | `anthropic/claude-sonnet-5.5` | `anthropic/claude-opus-5.5` |
+| OpenAI | `openai/gpt-6-luna` | `openai/gpt-6.2-sol` | `openai/gpt-6.2-astra` |
+| Google | `google/gemini-3.8-flash` (flash-class; the Gemini 4 line has no small) | `google/gemini-4-hydrogen` | `google/gemini-4-neon` |
+| DeepSeek / open | `deepseek/deepseek-v4.1-flash` | open-model pool | — |
 
 **Starting pins — "Best of Breed" (chosen Dec 6, 2026):**
 

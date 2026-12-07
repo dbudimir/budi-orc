@@ -1,0 +1,47 @@
+{
+  "comment": "Model tiers for budi-orc (subtasks 01/02). The router chooses the tier, never the model. Slugs verified against the live OpenRouter catalog by tools/verify-models.py.",
+  "tiers": {
+    "scout": {
+      "active": "deepseek/deepseek-v4.1-flash",
+      "pool": [
+        "anthropic/claude-haiku-5.5",
+        "openai/gpt-6-luna"
+      ]
+    },
+    "workhorse": {
+      "active": "anthropic/claude-sonnet-5.5",
+      "pool": [
+        "openai/gpt-6.2-sol",
+        "google/gemini-4-hydrogen"
+      ]
+    },
+    "frontier": {
+      "active": "anthropic/claude-opus-5.5",
+      "pool": [
+        "google/gemini-4-neon",
+        "openai/gpt-6.2-astra"
+      ]
+    }
+  },
+  "families": {
+    "claude": {
+      "small": "anthropic/claude-haiku-5.5",
+      "medium": "anthropic/claude-sonnet-5.5",
+      "large": "anthropic/claude-opus-5.5"
+    },
+    "openai": {
+      "small": "openai/gpt-6-luna",
+      "medium": "openai/gpt-6.2-sol",
+      "large": "openai/gpt-6.2-astra"
+    },
+    "google": {
+      "small": "google/gemini-3.8-flash",
+      "medium": "google/gemini-4-hydrogen",
+      "large": "google/gemini-4-neon"
+    },
+    "deepseek": {
+      "small": "deepseek/deepseek-v4.1-flash"
+    }
+  },
+  "jev": "typesafe/jev-1.14"
+}
