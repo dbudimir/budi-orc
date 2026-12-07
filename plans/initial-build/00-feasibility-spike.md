@@ -109,6 +109,37 @@ touches this machine's disk, config, or repo); plugin in
   `@opencode/cli@2.4.5` the build target. Demos (c) tool-catalog,
   (d) two-model handoff, (e) cache tokens still to run — they verify
   on this target, they no longer gate the choice of it.
+**Dec 7, 2026 — live demos (c), (d), (e): PASS. Spike complete.**
+
+- **(c) Tool-catalog control: PASS.** The `context` hook receives the
+  dispatch catalog as a mutable record (12 tools: edit, execute, glob,
+  grep, question, read, shell, skill, subagent, webfetch, websearch,
+  write). Deleting `shell` + `execute` in the hook changed the
+  dispatched snapshot (12 → 10, logged every turn) and made command
+  execution actually impossible — the model reported no available
+  tool could run the command, vs. the control run where `shell` ran
+  it successfully. (Catalog names are V2's own: the shell tool is
+  `shell`, not `bash`.)
+- **(d) Two models, scout → executor handoff: PASS.** Agents pinned
+  per-agent in config (`scout` → `openrouter/deepseek/deepseek-chat`,
+  `executor` → `openrouter/openai/gpt-4o-mini`); the scout session
+  produced terse risk bullets on DeepSeek, the executor session
+  turned them into prose on GPT-4o-mini — assistant messages record
+  each session's own model. Handoff was orchestrated across sessions
+  via the API, consistent with V2 subagents being background-only.
+- **(e) Cache tokens, locked vs. changed catalog: PASS — the cache
+  discipline premise is measured, not theoretical.** On
+  `anthropic/claude-haiku-4.5` via OpenRouter, locked-catalog turns
+  ran at cache.read ≈ 5,856–5,869 tokens, cache.write ≈ 0–12,
+  ~$0.00061/turn. One catalog change (a single tool deleted) dropped
+  cache.read to **0** and forced a full prefix rebuild
+  (cache.write 5,672, ~$0.00712 — roughly 12× the turn cost); the
+  next turn read the rebuilt cache. Tool definitions sit in the
+  cached prefix exactly as subtask 11 assumes.
+- API gotchas for later subtasks: the message list is newest-first;
+  context-hook messages are AI-SDK-shaped (`role` + `content` parts),
+  not the session-message shape.
+
 - Environment note: `opencode run` (CLI one-shot) stalls on this VM
   the same way 1.x did; `opencode serve` + the `/api/...` HTTP API is
   the reliable harness here (API base is `/api/session`, responses
