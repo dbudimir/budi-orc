@@ -1,6 +1,6 @@
 # 01 — Verify script
 
-**Depends on:** 00b. **Status: build step 1.**
+**Depends on:** 00b, 00c (OpenRouter account). **Status: build step 1.**
 
 ## What
 

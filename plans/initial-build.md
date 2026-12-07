@@ -126,12 +126,20 @@ and its status; subtask files repeat the warnings that apply to them.
 Each file is self-contained: what, constraints, and its own test / "done
 when." Build order follows the dependency chain.
 
+**Prerequisites are subtasks 00a–00c:** a Jev account (decisions), an
+OpenCode V2 install (the harness), and an **OpenRouter account — the
+primary and only model gateway**: every agent's pinned model is called
+through OpenRouter, and there are no direct provider integrations in this
+design. Both account signups are user steps; neither key ever enters this
+repo.
+
 | # | Subtask | Depends on | Test in one line |
 | :-- | :--- | :--- | :--- |
 | 00a | [Jev account setup](initial-build/00a-jev-account-setup.md) | — (user signup) | Live Jev Choice call prints choice + probabilities; no key in repo |
 | 00b | [OpenCode V2 setup](initial-build/00b-opencode-v2-setup.md) | — | Pinned version; hello-world plugin loads and logs |
-| 00 | [Feasibility spike](initial-build/00-feasibility-spike.md) | 00a, 00b | Five demonstrations, pass/fail each |
-| 01 | [Verify script](initial-build/01-verify-script.md) | 00b | Live catalog pass; wrong-slug fixture fails |
+| 00c | [OpenRouter account setup](initial-build/00c-openrouter-account-setup.md) | — (user signup) | Trivial prompt completes via OpenRouter; tier slugs visible to the account |
+| 00 | [Feasibility spike](initial-build/00-feasibility-spike.md) | 00a, 00b, 00c | Five demonstrations, pass/fail each |
+| 01 | [Verify script](initial-build/01-verify-script.md) | 00b, 00c | Live catalog pass; wrong-slug fixture fails |
 | 02 | [Model tiers config](initial-build/02-model-tiers-config.md) | 01 | `{active, pool}` validates; one-line swap + verify still passes |
 | 03 | [Routing plugin: core + rules](initial-build/03-routing-plugin-rules.md) | 00, 02 | Fixture prompts classify exactly as specced (unit tests, no Jev) |
 | 04 | [Session continuity](initial-build/04-session-continuity.md) | 03 | Fixture state+prompt pairs; continuation prefix hash identical |

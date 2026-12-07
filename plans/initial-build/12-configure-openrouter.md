@@ -1,6 +1,6 @@
 # 12 — Configure OpenRouter (don't build)
 
-**Depends on:** 02. **Status: setup checklist.** These are OpenRouter
+**Depends on:** 00c (account exists), 02. **Status: setup checklist.** These are OpenRouter
 platform features, verified once during setup — no code. (Full rationale
 in the root PLAN.md, "Configure, don't build.")
 
