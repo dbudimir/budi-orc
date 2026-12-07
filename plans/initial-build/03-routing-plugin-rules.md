@@ -12,6 +12,13 @@ everything deterministic around it.
   equivalent flag) locks the visual-loop setting for that task. The flag
   settles only that setting — the rest of the prompt still routes normally.
 - **Rules checklist** (below) runs on every non-explicit prompt.
+- **Typed eligibility constraints, filtered in code before Jev.** Routes
+  and agents declare hard requirements as data — e.g. `needs_tools`,
+  `needs_vision`, `min_context_tokens` — and any route that fails a
+  prompt's constraints is removed from the option set *before* the Jev
+  call, so Jev never chooses (and we never pay to ask about) an option
+  that couldn't serve the request anyway. (Pattern adopted from
+  jev-model-router / jev-router, see ../reference-implementations.md.)
 - **Route proposal.** Before heavy spend, the user sees: chain, tier,
   pinned model, visual-capture state, and — when a model/catalog change
   will cost a cache rebuild — that fact. Approvals apply only where

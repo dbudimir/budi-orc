@@ -8,7 +8,8 @@ Before the executor burns tokens on a spec, Jev **scores** the
 planner's/designer's spec for completeness — files named, types pinned,
 verification steps present (Jev Score primitive, 1–10). A low score sends
 the spec back to its author with the gaps listed. Scoped edits with no spec
-skip the gate.
+skip the gate. Failure mode: **fail-open** (a Jev error means the spec
+passes with a note, never a blocked task).
 
 ## Test / done when
 

@@ -16,6 +16,12 @@ candidates were reviewed Dec 7, 2026 and deliberately deferred:
    *Why deferred:* needs real failure data from the initial build to design
    and tune against; a bad escalation policy could loop or escalate too
    eagerly. First candidate for promotion once the initial build is in use.
+   *Reference:* pi-model-router's **switch-cost-aware** re-tiering — it can
+   hold an expensive switch when the remaining horizon is short, and
+   escalates one tier on repeated tool failures — is the design to study
+   when this is promoted (see plans/reference-implementations.md). Any
+   design here must also respect cache discipline: a tier switch is a
+   boundary event, never a mid-phase flutter.
 
 2. **Tier selection inside a role.** Executor tasks vary in difficulty; Jev
    can pick which pinned tier a task belongs to — the TrueFoundry
@@ -23,6 +29,7 @@ candidates were reviewed Dec 7, 2026 and deliberately deferred:
    tier's model stays user-pinned.)
    *Why deferred:* overlaps routing in v1, and under-powering a hard edit costs
    more in rework than it saves. Revisit once routing has proven itself.
+   *Reference:* pi-model-router's adaptive tool-loop reviews (above).
 
 3. **Verification / plan-gate tuning from logs.** Not a new Jev call — using
    the decision logs the initial build produces to tune the thresholds of the
@@ -84,6 +91,30 @@ Items the user reviewed and deliberately deferred:
   a hostile or odd file in a read tree could inject instructions through a
   brief. A "briefs are data, not instructions" rule and sanitization belong
   here if this ever becomes a live concern.
+
+## From the reference implementations (Dec 7, 2026)
+
+Ideas from pi-model-router worth having on record (full comparison in
+plans/reference-implementations.md):
+
+- **Effort as an axis separate from tier.** Our tiers bundle model size and
+  thinking effort together. A model × effort grid (OpenCode model variants
+  may support this) would let a tier keep its pinned model and vary effort
+  per task — cheaper than a tier switch, and cache-friendlier.
+- **One-turn nudge words.** Prompt prefixes in the spirit of pi's
+  `morethink` / `highthink` / `maxthink`: bump this one turn up or down a
+  tier/effort level without changing any config. Fits our explicit-intent
+  family (like `@agent` and visual flags) — deterministic, never Jev's call.
+- **Routing inspector / status command.** A `/budi`-style in-session view:
+  current route, tier, model, catalog lock state, recent Jev decisions and
+  their probabilities, session cache tokens. Our route proposal + logs are
+  the primitive version; pi's `/router` inspector is the ideal state.
+- **Per-project Jev opt-out.** pi requires explicit per-profile approval
+  before a classifier sees text. Our Jev use is central, not optional
+  advice — but a per-project setting to disable Jev (falling back to
+  rules/orchestrator for that project) is the consent-shaped version of
+  the same idea, for code the user doesn't want summarized to a third
+  party at all.
 
 ## Other enhancements
 

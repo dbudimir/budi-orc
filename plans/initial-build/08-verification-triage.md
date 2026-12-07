@@ -8,7 +8,8 @@ After the executor edits, Jev reads the diff's shape (`ctx.vcs.diff()`)
 and chooses the verification level: targeted tests, full suite, or tests +
 type-check + lint. Spend verification tokens where the risk is.
 
-- Any doubt defaults to the **fuller** check.
+- Any doubt defaults to the **fuller** check. Failure mode: **fail-safe**
+  (a Jev error means the fullest verification level, never less checking).
 - The diff source is git; a non-git working tree falls back to the fullest
   level (no diff shape to triage from).
 

@@ -28,6 +28,23 @@ to execute), so cost and latency are *not* reasons to ration Jev calls:
 - One call per non-explicit prompt: last message + short descriptions of
   the four routes. Jev returns a Choice + probabilities. It never sees the
   full transcript and never generates text.
+- **Multiple questions, one call.** Jev's API takes a questions dict —
+  so the routing call asks everything that is open for this prompt in a
+  single request: route (Choice), continuity when a session is active
+  (Choice, per 04), and a visual-capture recommendation (Noul/Choice).
+  One round trip, one log entry, probabilities per question. (Pattern
+  adopted from jev-model-router's 5-questions-in-one-call design, see
+  ../reference-implementations.md.)
+- **Minimized packets.** What goes to TypeSafe is a minimized summary,
+  never raw history: the last message (truncated to a configured length),
+  route/option descriptions, and structured signals — never the full
+  transcript, never file contents. (Recipe adopted from jev-router.)
+- **Failure vocabulary.** Every Jev use in this plan declares its failure
+  mode by name: *fail-open* = on Jev error, proceed with the safe local
+  behavior (pruning → full catalog, 06; plan gate → pass with a note, 07);
+  *fail-safe* = on Jev error, take the more conservative action
+  (verification triage → fullest check, 08); routing fails over to the
+  LLM orchestrator (03). No Jev use fails silently or blocks.
 - Direct API (`@typesafe-ai/sdk` / `systemone` endpoint), pinned model ID
   (00a). OpenCode's experimental `generate.decisions` is not depended on.
 - Feature packets stay well under Jev's context caps (64k/request,

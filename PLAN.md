@@ -140,6 +140,24 @@ platform already has. They become settings, verified once during setup:
     plans/initial-build/ subtask files 00a–13, each independently testable
     with its own "done when." Jev account setup (00a) is a named prerequisite
     subtask — the user does the signup; the key never enters the repo.
+15. **OpenRouter account setup is a prerequisite subtask (00c)** (Dec 7,
+    2026): OpenRouter is the primary and only model gateway — every agent's
+    pinned model is called through it, with no direct provider integrations.
+    Signup/credits/key are a user step, like the Jev signup (00a).
+16. **Reference implementations folded in** (Dec 7, 2026): a comparison of
+    jev-model-router, pi-model-router, and prismhq/jev-router lives in
+    plans/reference-implementations.md, including what was deliberately not
+    adopted (cheapest-eligible objectives, the stateless proxy shape).
+    Adopted into the initial build: multiple Jev questions in one call
+    (05), typed eligibility constraints filtered before Jev (03), the
+    fail-open / fail-safe failure vocabulary (05–08), minimized Jev packets
+    (04, 05), and a "What data goes where" section in the parent plan.
+    Adopted into the backlog: effort as a separate axis, one-turn nudge
+    words, a routing inspector/status command, per-project Jev opt-out,
+    and switch-cost-aware re-tiering as the reference for the escalation
+    and tier-selection items. Subtask progress is tracked in a Status
+    column in the parent plan's subtask table — the single source of
+    truth for progress.
 
 ## Open questions
 

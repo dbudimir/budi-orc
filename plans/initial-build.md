@@ -121,10 +121,30 @@ and its status; subtask files repeat the warnings that apply to them.
 | W14 | Jev console access (open signup vs. waitlist) unconfirmed from public docs | Medium | 00a | Resolves at signup; blocker for 00/05–08 if gated |
 | W15 | Scout briefs are trusted input downstream — prompt injection via codebase content | Low | Backlog (deep) | Explicitly not a priority (user, Dec 7) |
 
+## What data goes where
+
+Three parties can see work data. This is the complete list — if a flow
+isn't here, it doesn't happen.
+
+| Destination | What it receives | What it never receives |
+| :--- | :--- | :--- |
+| **OpenRouter** (→ the pinned model's provider) | The prompt and session context for the agent doing the work — this is the work itself, unavoidable and intended | Other agents' full transcripts (only briefs/specs cross phases) |
+| **TypeSafe (Jev)** | Minimized decision packets: the last message (truncated), route/option descriptions, the active task's *brief*, structured signals (files in play, task status, diff shape) | The full transcript, file contents, the codebase |
+| **Local only** | API keys (Jev + OpenRouter), session state, decision logs, cache measurements | — (keys never enter this repo; logs stay on the user's machine) |
+
+Designs borrowed from the reference implementations are recorded in
+[reference-implementations.md](reference-implementations.md) — including
+what we deliberately did *not* adopt, and why.
+
 ## Subtasks
 
 Each file is self-contained: what, constraints, and its own test / "done
 when." Build order follows the dependency chain.
+
+**Status is tracked in this table** — it is the single source of truth for
+subtask progress. Values: `Not started` / `In progress` / `Done` /
+`Blocked — <reason>`. Update the row in the same commit that changes a
+subtask's state.
 
 **Prerequisites are subtasks 00a–00c:** a Jev account (decisions), an
 OpenCode V2 install (the harness), and an **OpenRouter account — the
@@ -133,25 +153,25 @@ through OpenRouter, and there are no direct provider integrations in this
 design. Both account signups are user steps; neither key ever enters this
 repo.
 
-| # | Subtask | Depends on | Test in one line |
-| :-- | :--- | :--- | :--- |
-| 00a | [Jev account setup](initial-build/00a-jev-account-setup.md) | — (user signup) | Live Jev Choice call prints choice + probabilities; no key in repo |
-| 00b | [OpenCode V2 setup](initial-build/00b-opencode-v2-setup.md) | — | Pinned version; hello-world plugin loads and logs |
-| 00c | [OpenRouter account setup](initial-build/00c-openrouter-account-setup.md) | — (user signup) | Trivial prompt completes via OpenRouter; tier slugs visible to the account |
-| 00 | [Feasibility spike](initial-build/00-feasibility-spike.md) | 00a, 00b, 00c | Five demonstrations, pass/fail each |
-| 01 | [Verify script](initial-build/01-verify-script.md) | 00b, 00c | Live catalog pass; wrong-slug fixture fails |
-| 02 | [Model tiers config](initial-build/02-model-tiers-config.md) | 01 | `{active, pool}` validates; one-line swap + verify still passes |
-| 03 | [Routing plugin: core + rules](initial-build/03-routing-plugin-rules.md) | 00, 02 | Fixture prompts classify exactly as specced (unit tests, no Jev) |
-| 04 | [Session continuity](initial-build/04-session-continuity.md) | 03 | Fixture state+prompt pairs; continuation prefix hash identical |
-| 05 | [Jev routing — shadow mode](initial-build/05-jev-routing-shadow.md) | 00a, 03, 04 | Shadow agreement report over the same fixtures |
-| 06 | [Tool-catalog pruning](initial-build/06-tool-catalog-pruning.md) | 00, 05 | Required tools never missing; stable prefix hash; net saving > 0 |
-| 07 | [Plan quality gate](initial-build/07-plan-quality-gate.md) | 05 | Complete vs. gappy fixture specs score correctly |
-| 08 | [Verification triage](initial-build/08-verification-triage.md) | 05 | Fixture diffs map to expected verification level |
-| 09 | [Visual capture](initial-build/09-visual-capture.md) | 00, 03 | Sample UI change yields captures in its report |
-| 10 | [Loop guard](initial-build/10-loop-guard.md) | 03 | Non-converging loop trips the cap and asks |
-| 11 | [Cache discipline validation](initial-build/11-cache-discipline.md) | 00 | Locked vs. changed catalog cache tokens, measured |
-| 12 | [Configure OpenRouter](initial-build/12-configure-openrouter.md) | 02 | Checklist verified by inspection; cost line in a real report |
-| 13 | [End-to-end](initial-build/13-end-to-end.md) | all | The dark-mode worked example, run for real |
+| # | Subtask | Depends on | Status | Test in one line |
+| :-- | :--- | :--- | :--- | :--- |
+| 00a | [Jev account setup](initial-build/00a-jev-account-setup.md) | — (user signup) | Blocked — user signup | Live Jev Choice call prints choice + probabilities; no key in repo |
+| 00b | [OpenCode V2 setup](initial-build/00b-opencode-v2-setup.md) | — | Not started | Pinned version; hello-world plugin loads and logs |
+| 00c | [OpenRouter account setup](initial-build/00c-openrouter-account-setup.md) | — (user signup) | Blocked — user signup | Trivial prompt completes via OpenRouter; tier slugs visible to the account |
+| 00 | [Feasibility spike](initial-build/00-feasibility-spike.md) | 00a, 00b, 00c | Not started | Five demonstrations, pass/fail each |
+| 01 | [Verify script](initial-build/01-verify-script.md) | 00b, 00c | Not started | Live catalog pass; wrong-slug fixture fails |
+| 02 | [Model tiers config](initial-build/02-model-tiers-config.md) | 01 | Not started | `{active, pool}` validates; one-line swap + verify still passes |
+| 03 | [Routing plugin: core + rules](initial-build/03-routing-plugin-rules.md) | 00, 02 | Not started | Fixture prompts classify exactly as specced (unit tests, no Jev) |
+| 04 | [Session continuity](initial-build/04-session-continuity.md) | 03 | Not started | Fixture state+prompt pairs; continuation prefix hash identical |
+| 05 | [Jev routing — shadow mode](initial-build/05-jev-routing-shadow.md) | 00a, 03, 04 | Not started | Shadow agreement report over the same fixtures |
+| 06 | [Tool-catalog pruning](initial-build/06-tool-catalog-pruning.md) | 00, 05 | Not started | Required tools never missing; stable prefix hash; net saving > 0 |
+| 07 | [Plan quality gate](initial-build/07-plan-quality-gate.md) | 05 | Not started | Complete vs. gappy fixture specs score correctly |
+| 08 | [Verification triage](initial-build/08-verification-triage.md) | 05 | Not started | Fixture diffs map to expected verification level |
+| 09 | [Visual capture](initial-build/09-visual-capture.md) | 00, 03 | Not started | Sample UI change yields captures in its report |
+| 10 | [Loop guard](initial-build/10-loop-guard.md) | 03 | Not started | Non-converging loop trips the cap and asks |
+| 11 | [Cache discipline validation](initial-build/11-cache-discipline.md) | 00 | Not started | Locked vs. changed catalog cache tokens, measured |
+| 12 | [Configure OpenRouter](initial-build/12-configure-openrouter.md) | 02 | Not started | Checklist verified by inspection; cost line in a real report |
+| 13 | [End-to-end](initial-build/13-end-to-end.md) | all | Not started | The dark-mode worked example, run for real |
 
 ## Working method
 

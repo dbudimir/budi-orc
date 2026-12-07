@@ -15,7 +15,8 @@ recall).
   (e.g. files+search, shell, web, delegation), not arbitrary per-tool
   subsets. Fewer combinations → the same prefix recurs → cache hits.
 - Protected core tools are always included.
-- Any doubt → the full catalog.
+- Any doubt → the full catalog. Failure mode: **fail-open** (a Jev error
+  means the full catalog, never a blocked call).
 - **The selection is made once per phase and locked for that agent's
   session** — never re-picked per turn (see 11).
 

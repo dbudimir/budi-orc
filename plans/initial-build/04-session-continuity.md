@@ -40,7 +40,10 @@ model. This decision is made **before** routing, with its own spec.
    plugin sends a *feature packet* built by code — the new prompt, the
    active task's brief (not its transcript), `files_in_play`, task status,
    and open loops — with a closed option set: `continue-same-phase`,
-   `continue-next-phase`, `new-task`.
+   `continue-next-phase`, `new-task`. The packet is a minimized summary
+   (truncated text + structured signals, per subtask 05), and the
+   continuity question rides in the same Jev call as routing — it is not
+   a separate round trip.
 4. **Ambiguous → ask the user (decided Dec 7, 2026).** There is no silent
    default. If no strong signal fired and Jev is low-confidence, timed out,
    or down, the plugin pauses before routing and asks — one line, one tap:
