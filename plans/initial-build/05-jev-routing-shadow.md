@@ -62,3 +62,27 @@ to execute), so cost and latency are *not* reasons to ration Jev calls:
   Jev timeout/error demonstrably falls back to the LLM orchestrator.
 - Every Jev decision is in the log with its probabilities, alongside the
   session's cost line.
+
+## Completion record (Dec 7, 2026)
+
+- **Done.** `plugin/core/jev.ts`: minimized packet builder (prompt
+  truncated at 2,000 chars, brief + structured signals, never the
+  transcript), `OpenRouterJevClient` (POST /api/alpha/decisions,
+  15s timeout), answer parsing for the live response shape. One call
+  per non-explicit prompt carries route + continuity + visual
+  questions; explicit prompts never call Jev.
+- **Shadow mode in `turn.ts`:** rule decisions win; Jev disagreements
+  logged as SHADOW DISAGREEMENT with probabilities; where rules send a
+  prompt to the decider, Jev routes behind a 0.6 top-probability gate;
+  Jev error/timeout/below-gate → user-selected fallback (routing) or
+  ask-the-user (continuity). Nothing fails silently.
+- **Tests (48/48 across the core suite):** shadow win + disagreement
+  measurement, zero Jev calls for explicit prompts, Jev routing an
+  ambiguous prompt, timeout and low-confidence fallbacks.
+- **Live (Dec 7, 2026):** three real turns, three Jev calls
+  (~$0.00002–0.00003 each): turn 1 route executor p=1.0 (agreed with
+  the rule); turn 2 continuity continue-same-phase p=0.65 (agreed);
+  turn 3 continuity new-task p=1.0 and route planner p=1.0 — the
+  rule also said new-task, and with no rule route for the prompt,
+  Jev's planner answer dispatched it to Opus 5.5. Agreement so far:
+  3/3 questions where both decided.
