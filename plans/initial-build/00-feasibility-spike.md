@@ -1,6 +1,6 @@
 # 00 — Feasibility spike (hands-on)
 
-**Depends on:** 00a (Jev account), 00b (OpenCode V2), 00c (OpenRouter account).
+**Depends on:** 00a (Jev via OpenRouter), 00b (OpenCode V2), 00c (OpenRouter account).
 **Status: gate.** Later subtasks assume these five demonstrations pass, or
 that a documented workaround has been folded back into the plan.
 

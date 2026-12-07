@@ -1,6 +1,6 @@
 # 05 — Jev routing, in shadow mode first
 
-**Depends on:** 00a (Jev account), 03 (plugin + rules), 04 (continuity).
+**Depends on:** 00a (Jev via OpenRouter), 03 (plugin + rules), 04 (continuity).
 **Status: build step.**
 
 ## The decision (Dec 7, 2026)
@@ -45,10 +45,14 @@ to execute), so cost and latency are *not* reasons to ration Jev calls:
   *fail-safe* = on Jev error, take the more conservative action
   (verification triage → fullest check, 08); routing fails over to the
   LLM orchestrator (03). No Jev use fails silently or blocks.
-- Direct API (`@typesafe-ai/sdk` / `systemone` endpoint), pinned model ID
-  (00a). OpenCode's experimental `generate.decisions` is not depended on.
-- Feature packets stay well under Jev's context caps (64k/request,
-  32k/question).
+- **Jev is called via OpenRouter** (decision 17, details in 00a):
+  `POST openrouter.ai/api/alpha/decisions` with model
+  `typesafe/jev-1.14` and the OpenRouter key — or the TypeSafe SDK
+  pointed at OpenRouter's `/api/v1/systemone`. Chat completions refuses
+  this model. OpenCode's experimental `generate.decisions` is not
+  depended on.
+- Feature packets stay small: beyond ~32k of text Jev runs in a slower,
+  less accurate long-context mode, and our packets are briefs by design.
 
 ## Test / done when
 

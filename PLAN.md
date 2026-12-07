@@ -158,6 +158,20 @@ platform already has. They become settings, verified once during setup:
     and tier-selection items. Subtask progress is tracked in a Status
     column in the parent plan's subtask table — the single source of
     truth for progress.
+17. **Jev via OpenRouter is the primary route** (user, Dec 7, 2026): no
+    TypeSafe account is needed. Jev is a decision model on OpenRouter —
+    verified live Dec 7, 2026 against OpenRouter's own models API
+    (`typesafe/jev-1.14`, `typesafe/jev-1.13`, `~typesafe/jev-latest`;
+    $0.042/M input, output free, 262k context; visible only with the
+    `output_modalities=decisions` catalog filter). Calls go to
+    `POST openrouter.ai/api/alpha/decisions` (or `/api/v1/systemone` with
+    the TypeSafe SDK pointed at OpenRouter) using the OpenRouter key;
+    chat completions refuses the model. Subtask 00a is rewritten for this
+    route and now depends on 00c, so exactly one signup and one key
+    remain. The direct TypeSafe console route is the documented fallback
+    in 00a (its IDs differ: `jev-1.14.0`; its signup is open, but its
+    Turnstile rejected this project's automated browser on Dec 7, 2026).
+    W14 in the parent plan is resolved accordingly.
 
 ## Open questions
 
