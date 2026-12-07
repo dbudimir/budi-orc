@@ -42,28 +42,41 @@ The LLM orchestrator from v0 is no longer the front door — it's the fallback.
 
 ```mermaid
 flowchart TD
+    classDef jev fill:#7c3aed,stroke:#4c1d95,color:#ffffff,stroke-width:2px
     A["User prompt in OpenCode"] --> B["Plugin intercepts<br/>(before any LLM call)"]
     B --> C{"Rules fast-path"}
     C -->|"@agent mention, explicit<br/>visual flag, obvious edit/question"| R["Route set"]
-    C -->|"ambiguous"| D["Jev decision call<br/>~140 ms · sees last message + tier<br/>descriptions, not the transcript"]
+    C -->|"ambiguous"| D["JEV — Routing<br/>~140 ms · sees last message + route<br/>descriptions, not the transcript"]:::jev
     D --> E{"Confidence OK?"}
     E -->|"yes"| R
     E -->|"no · timeout · error"| F["LLM orchestrator (v0 agent)<br/>classifies as fallback"]
     F --> R
     R --> G["Route proposal shown:<br/>chain · tier · pinned model · visual loop on/off<br/>(approval only where configured)"]
-    G --> S["Scout — DeepSeek Flash<br/>read-only, returns a brief"]
+    G --> T["JEV — Tool-catalog pruning<br/>picks the tool schemas for the turn<br/>(repeats inside every agent call;<br/>full catalog on any doubt)"]:::jev
+    T --> S["Scout — DeepSeek Flash<br/>read-only, returns a brief"]
     S --> P{"Route"}
     P -->|"feature / refactor"| PL["Planner — Opus → spec"]
     P -->|"UI work"| DS["Designer — Opus → UI spec"]
     P -->|"question only"| DONE
-    PL --> X["Executor — Sonnet<br/>edits + tests/lint"]
-    DS --> X
+    PL --> QG["JEV — Plan quality gate<br/>spec complete? files named, types<br/>pinned, verification steps present"]:::jev
+    DS --> QG
+    QG -->|"low score — gaps listed"| REV["Spec revised by its author<br/>(planner or designer)"]
+    REV --> QG
+    QG -->|"pass"| X["Executor — Sonnet<br/>edits the code"]
     G -->|"scoped edit, no chain"| X
-    X --> V{"Visual loop on?"}
+    X --> VT["JEV — Verification triage<br/>targeted tests / full suite /<br/>tests + type-check + lint"]:::jev
+    VT --> VF["Verification runs<br/>at the level Jev chose"]
+    VF --> V{"Visual loop on?"}
     V -->|"yes"| VL["Dev server + screenshots"] --> DS2["Designer reviews shots"] -->|"tweaks"| X
     V -->|"no"| DONE["Report: files changed, verification,<br/>tokens + cost line → logged"]
     VL --> DONE
 ```
+
+**Purple nodes are Jev.** The initial build uses Jev in exactly four places:
+routing, tool-catalog pruning, the plan quality gate, and verification triage.
+Every other Jev candidate is in the backlog. Every Jev node degrades to a safe
+default on low confidence, timeout, or error — full catalog, gate passes with
+a note, full verification, orchestrator fallback for routing.
 
 Step by step:
 
@@ -84,26 +97,37 @@ Step by step:
    threshold).
 6. **The chain runs on pinned models.** Scout (Flash) returns a *brief*, not a
    transcript; planner/designer (Opus) turn it into a spec; executor (Sonnet)
-   edits and verifies. Each agent keeps its own session and warm prompt cache;
-   only briefs and specs cross the boundaries.
-7. **Inside every agent call, tool pruning applies:** Jev picks the tool
+   edits. Each agent keeps its own session and warm prompt cache; only briefs
+   and specs cross the boundaries.
+7. **Inside every agent call, tool pruning applies (Jev):** Jev picks the tool
    schemas the turn needs (protected core tools always included, selection
    stable for the whole turn, full catalog on any doubt).
-8. **Visual loop, if on:** the executor serves the app and screenshots the
-   result; the designer reviews the shots and sends tweaks back to the executor.
-9. **Escalation (v1 rule):** the v0 two-failure rule applies. Jev-based
-   escalation is a backlog item, to be designed once we have real failure data.
-10. **Report and log.** Files changed, verification results, and a token + cost
-    line. In the background throughout: OpenRouter enforces the monthly key cap
-    and retries fallback models — configuration, not code.
+8. **Plan quality gate (Jev).** Before the executor starts, Jev scores the
+   spec for completeness — files named, types pinned, verification steps
+   present. A low score sends the spec back to its author with the gaps
+   listed. Scoped edits with no spec skip the gate.
+9. **Verification triage (Jev).** After the executor edits, Jev reads the
+   diff's shape and chooses the verification level — targeted tests, full
+   suite, or tests + type-check + lint — and verification runs at that level.
+   Any doubt defaults to the fuller check.
+10. **Visual loop, if on:** the executor serves the app and screenshots the
+    result; the designer reviews the shots and sends tweaks back to the executor.
+11. **Escalation (v1 rule):** the v0 two-failure rule applies. Jev-based
+    escalation is a backlog item, to be designed once we have real failure data.
+12. **Report and log.** Files changed, verification results, and a token + cost
+    line — with every Jev decision logged alongside it. In the background
+    throughout: OpenRouter enforces the monthly key cap and retries fallback
+    models — configuration, not code.
 
 **Worked example** — you type: *"add a dark-mode toggle to the settings page."*
 Rules can't settle it (UI work, unclear scope) → Jev picks the designer chain →
 the proposal shows `scout → designer → executor`, frontier/workhorse tiers,
-visual loop **on** (designer-route default) → Flash briefs the settings code →
-Opus specs the toggle → Sonnet implements and screenshots it → Opus reviews the
-shots and approves → report lands with the cost line. Your only touchpoints:
-the proposal, and the result.
+visual loop **on** (designer-route default) → Jev prunes the tool catalog for
+each call → Flash briefs the settings code → Opus specs the toggle → Jev's
+plan gate passes the spec → Sonnet implements it → Jev triages verification to
+targeted tests + type-check → screenshots go to Opus, who approves → report
+lands with the cost line and the Jev decisions. Your only touchpoints: the
+proposal, and the result.
 
 ## Build steps, in order
 
