@@ -96,9 +96,12 @@ other Jev candidate is in the backlog. Routing runs in **shadow mode** first:
 on any prompt that isn't explicit intent, Jev is always called — but while a
 rule also decides that prompt, the rule wins and Jev's answer is only logged,
 until measured accuracy on real prompts earns Jev promotion out of shadow
-mode. Every Jev node degrades to a safe default on low confidence, timeout, or
-error — full catalog, gate passes with a note, full verification, orchestrator
-fallback for routing, and a second Jev failure disables Jev for the session.
+mode. Every other Jev node degrades to a safe default on low confidence,
+timeout, or error — full catalog, gate passes with a note, full verification,
+orchestrator fallback for routing, and a second Jev failure disables Jev for
+the session. The one exception is the continuity call: when *it* is ambiguous
+there is no silent default — the system asks the user (see the
+session-continuity spec under build step 2).
 
 Step by step:
 
@@ -360,9 +363,10 @@ on the next session.
 ### 4. Jev in the initial build — three uses beyond routing
 
 Guardrails for every Jev use: closed option sets only, confidence thresholds
-with a safe default, code makes the final call, and every decision gets logged
-alongside the executor's cost line — so we can measure whether Jev's calls
-actually pay.
+with a safe default (the continuity call excepted — it asks the user, per the
+session-continuity spec in step 2), code makes the final call, and every
+decision gets logged alongside the executor's cost line — so we can measure
+whether Jev's calls actually pay.
 
 **a. Tool-catalog pruning.** Coding harnesses resend every tool schema on
 every call. Jev sends only the tools a turn needs (precedent: SuperQode's
