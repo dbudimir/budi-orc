@@ -4,16 +4,16 @@
 **Status: gate.** Later subtasks assume these five demonstrations pass, or
 that a documented workaround has been folded back into the plan.
 
-**Dual-track order (decision 18, Dec 7, 2026):** run this spike FIRST
-against a pinned exact V2 snapshot build (the define-style API exists
-only there), starting with demos (a) and (b) — the riskiest. Record the
-exact snapshot version used in this file. If (a) and (b) pass on V2, the
-pinned snapshot becomes the build target and the remaining demos run
-there too. If they fail, run the demos against the stable 1.19.6 Hooks
-API instead (`chat.message` intercept, `event`,
+**Target order (decisions 18–19, Dec 7, 2026):** run this spike FIRST
+against **pinned `@opencode/cli@2.4.5`** (the shipped V2 line; plugin
+package `@opencode/plugin@2.4.5`), starting with demos (a) and (b) —
+the riskiest. If (a) and (b) pass, 2.4.5 is the build target and the
+remaining demos run there too. If they fail, run the demos against the
+stable 1.19.6 Hooks API instead (`chat.message` intercept, `event`,
 `experimental.chat.messages.transform`) and the build proceeds there.
-Either way, plugin code from subtask 03 onward sits behind a thin
-adapter layer so the core never touches OpenCode's API directly.
+Either way, plugin code from subtask 03 onward sits behind the
+host-neutral adapter (see 03), so the core never touches any host's
+API directly.
 
 ## Research findings this spike verifies (Dec 7, 2026 web research)
 

@@ -4,6 +4,37 @@
 Jev routing itself is subtask 05; this subtask is the plugin skeleton and
 everything deterministic around it.
 
+## Host adapter (decisions 18–19, Dec 7, 2026)
+
+The plugin is built in two parts:
+
+- **Core** — routing rules, Jev integration points, continuity state,
+  loop guard, cache policy. Pure logic; it never imports a host API.
+- **Adapter** — a thin layer translating between the core and one
+  host CLI. The initial build ships exactly one adapter: OpenCode V2
+  (pinned `@opencode/cli@2.4.5`).
+
+The adapter interface is **host-neutral by design**, so the system is
+not welded to OpenCode: a future adapter for another host (Pi —
+pi.dev — is the named candidate, see ../backlog.md) is a new adapter,
+not a rewrite. The interface is exactly the verbs the core uses, no
+speculative extras:
+
+- `interceptPrompt` — see a prompt before dispatch, with the power to
+  modify it and to await a decision first.
+- `holdAndAsk` — hold a prompt and put a question to the user; the
+  answer releases or redirects it.
+- `dispatch` — run a turn/session on a chosen tier/model.
+- `restrictTools` — set the tool catalog for a phase/session.
+- `reportUsage` — per-turn token counts, including cache read/write.
+- `sessionEvents` — session created / compacted / ended signals.
+
+Plus **capability flags** for verbs a host may not fully support
+(e.g. `canHold`, `canRestrictToolsMidSession`): the core checks the
+flag and degrades deliberately (per the capability's documented
+fallback) instead of assuming. Adapters must not silently fake a
+capability they don't have.
+
 ## What
 
 - **Intercept.** The V2 plugin sees the prompt before any LLM call.

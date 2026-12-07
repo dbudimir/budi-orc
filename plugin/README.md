@@ -3,10 +3,20 @@
 OpenCode plugins for budi-orc. OpenCode is used as a **CLI** tool; the
 desktop app is not part of this project.
 
-## Pinned OpenCode version
+## Pinned OpenCode versions
 
-The pinned version lives in [`../tools/opencode-version.txt`](../tools/opencode-version.txt)
-(currently **1.19.6**). Install it with:
+Two package lines exist. The **V2 line** (the build target, pending
+the subtask-00 spike) is pinned in
+[`../tools/opencode-v2-version.txt`](../tools/opencode-v2-version.txt)
+(currently **2.4.5**):
+
+```sh
+npm install @opencode/cli@2.4.5 @opencode/plugin@2.4.5
+```
+
+The **1.x fallback baseline** is pinned in
+[`../tools/opencode-version.txt`](../tools/opencode-version.txt)
+(currently **1.19.6**):
 
 ```sh
 npm install opencode-ai@1.19.6
@@ -24,18 +34,17 @@ function-style API: a plugin is an async function
 `(input) => Promise<Hooks>` returning hook handlers such as `event`,
 `chat.message`, and `experimental.chat.messages.transform`.
 
-The define-style "V2" API from OpenCode's next-generation docs
-(`Plugin.define`, `ctx.session.hook(...)`) is **not present in any
-stable release** as of Dec 7, 2026 — it exists only in snapshot/next
-builds. Per decision 18 (dual-track), subtask 00 (the spike) runs
-FIRST against a pinned *exact* V2 snapshot version — snapshots carry
-exact version strings, so the pin is reproducible — starting with the
-two riskiest demos (intercept-and-await, ask-user hold). If they pass,
-the pinned snapshot becomes the build target; if they fail, the build
-proceeds on this stable Hooks API. Either way, plugin logic sits
-behind a thin adapter layer so the core never touches OpenCode's API
-directly. See `../plans/initial-build/00b-opencode-v2-setup.md` and
-decision 18 in `../PLAN.md`.
+The define-style "V2" API (`Plugin.define`, `ctx.session.hook(...)`)
+shipped as the separate `@opencode/cli` / `@opencode/plugin` 2.x line
+(2.0.0, Sep 11, 2026; pinned here at 2.4.5 — decision 19). Per
+decisions 18–19, subtask 00 (the spike) runs FIRST against pinned
+2.4.5, starting with the two riskiest demos (intercept-and-await,
+ask-user hold). If they pass, 2.4.5 is the build target; if they fail,
+the build proceeds on this stable 1.x Hooks API. Either way, plugin
+logic sits behind the host-neutral adapter (see subtask 03) so the
+core never touches any host's API directly. See
+`../plans/initial-build/00b-opencode-v2-setup.md` and decisions 18–19
+in `../PLAN.md`.
 
 ## hello-world.ts
 
