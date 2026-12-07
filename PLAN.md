@@ -97,9 +97,16 @@ against the live catalog):
 | Google | *(flash-class, to confirm)* | Gemini 4 Hydrogen | Gemini 4 Neon |
 | DeepSeek / open | DeepSeek V4.1 Flash | open-model pool | — |
 
-**Starting pins:** Claude at all three tiers — Haiku scouts, Sonnet executes, Opus plans
-and designs (the kit's original shape, with Haiku taking the scout seat). The other
-families form the rotation pools.
+**Starting pins — "Best of Breed" (chosen Dec 6, 2026):**
+- **Scout: DeepSeek V4.1 Flash** (pool: Haiku 5.5, GPT-6 Luna). Scouting is mechanical —
+  grep, read, summarize — so the near-free model takes it, and brief quality gets checked
+  downstream. Haiku is the fallback if Flash's briefs come back sloppy.
+- **Workhorse: Claude Sonnet 5.5** (pool: GPT-6.1/6.2 Sol, Gemini 4 Hydrogen). This tier
+  carries ~70% of token volume, so it gets the best coding judgment per dollar — and
+  it's the tier worth cycling through its pool over real tasks to compare cost and feel.
+- **Frontier: Claude Opus 5.5** (pool: Gemini 4 Neon, GPT-6.2). Planning and design stay
+  on Opus, where taste lives. Neon is the alternate for second opinions and
+  very-large-context planning passes.
 
 **Mix and match (a requirement, not an afterthought):**
 - Each tier in config is `{ active: <slug>, pool: [<comparable slugs>] }`. Cycling a
@@ -209,14 +216,16 @@ executor's cost line — so we can measure whether Jev's calls actually pay.
    from OpenRouter's usage data.
 6. **Model selection:** families are pinned per tier by the user (item 3). Cheapest is
    an input, never the objective; nothing auto-substitutes a cheaper model.
+7. **Starting loadout:** "Best of Breed" — DeepSeek V4.1 Flash scouts, Sonnet 5.5
+   executes, Opus 5.5 plans/designs, Neon in the frontier pool (item 3).
 
 ## Open questions for the refining round
 
 1. Which of the "Where else Jev" candidates make the first build? (Tool-catalog
    pruning is the standing suggestion.)
-2. Family pins (item 3): the proposal is Claude at all three tiers to start
-   (Haiku/Sonnet/Opus), with OpenAI, Google, and DeepSeek/open models as the rotation
-   pools. Confirm the starting pins and pool membership, and Google's small-tier model.
+2. ~~Family pins (item 3): which loadout to start with?~~ **Decided Dec 6, 2026:**
+   Best of Breed (see item 3 and decision 7). Still open: Google's small-tier model
+   name, and pool tweaks once the verify script confirms the real slugs.
 
 ## Working method
 
