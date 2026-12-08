@@ -78,35 +78,35 @@ export default Plugin.define({
                     ? inv.prompt.parts.map((x: any) => x?.text ?? "").join(" ")
                     : ""
               const args = parseOrcArgs(argText)
-              const notice = (body: string) => adapter.showNotice(sessionID, `budi-orc · informational only, no action needed\n${body}`)
+              const notice = (body: string) => adapter.showNotice(sessionID, body)
               log(`orc command: ${argText.trim().slice(0, 80) || "(bare)"}`)
               if (args.kind === "status") {
                 await notice(
-                  `status: jev ${jev ? `live (shadow mode, key from ${resolved!.source})` : "not configured"} · sessions tracked: ${sessions.size}\n${formatTierSummary(models)}\n\n${ORC_USAGE}`,
+                  `budi-orc · status\njev: ${jev ? `live (shadow mode, key from ${resolved!.source})` : "not configured"} · sessions tracked: ${sessions.size}\n${formatTierSummary(models)}\n\n${ORC_USAGE}`,
                 )
                 return
               }
               if (args.kind === "tier-show") {
-                await notice(args.tier ? formatTierDetail(models, args.tier) : `${formatTierSummary(models)}\n\n${ORC_USAGE}`)
+                await notice(`budi-orc · tiers\n${args.tier ? formatTierDetail(models, args.tier) : `${formatTierSummary(models)}\n\n${ORC_USAGE}`}`)
                 return
               }
               // tier-set
               const resolvedPick = resolvePoolPick(models, args.tier, args.query)
               if (!resolvedPick.ok) {
                 log(`orc tier set refused: ${resolvedPick.reason}`)
-                await notice(`couldn't set ${args.tier}: ${resolvedPick.reason}`)
+                await notice(`budi-orc · not applied — couldn't set ${args.tier}: ${resolvedPick.reason}`)
                 return
               }
               const result = applyTierPick(models, args.tier, resolvedPick.slug)
               if (!result.ok) {
                 log(`orc tier set refused: ${result.reason}`)
-                await notice(`couldn't set ${args.tier}: ${result.reason}`)
+                await notice(`budi-orc · not applied — couldn't set ${args.tier}: ${result.reason}`)
                 return
               }
               models = result.models
               await Bun.write(new URL("config/models.json", root), JSON.stringify(models, null, 2) + "\n")
               log(`tier ${args.tier} active → ${resolvedPick.slug} (written to config/models.json; applies to new sessions)`)
-              await notice(`done: ${args.tier} active is now ${resolvedPick.slug} (applies to new sessions)`)
+              await notice(`budi-orc · done — ${args.tier} active is now ${resolvedPick.slug} (applies to new sessions)`)
             },
           })
         })

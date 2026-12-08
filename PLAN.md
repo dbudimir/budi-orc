@@ -272,3 +272,10 @@ platform already has. They become settings, verified once during setup:
     applies-to-new-sessions are unchanged. Forms remain the ask
     mechanism for hosts that render them; on this host they degrade
     to suggestion-after-timeout (60s cap, PR #18).
+    (Refinement, same evening: notices are queued with
+    `resume: false` — an instantly-waking notice made the model
+    answer it like a prompt, burying the readout under confirmation
+    prose. Queued, the readout lands as its own transcript entry at
+    the next wake. Also: the shipped scout pool now includes the
+    DeepSeek default, so the shipped active is a pool member and
+    switching back works.)
