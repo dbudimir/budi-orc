@@ -40,9 +40,12 @@ down the work.
 - **Cost visibility.** Every model step logs a cost line; every
   completed task gets a report (route chain, catalog, visual
   outcome, cost) under `~/.local/share/budi-orc/reports/`.
-- **`/tier` commands.** `/tier` shows tiers and pools; `/tier scout`
-  (etc.) opens a pool picker. Picks write `config/models.json` and
-  apply to new sessions.
+- **The `/orc` command.** `/orc` shows status and tiers;
+  `/orc tier scout haiku` sets a tier's active model from its pool
+  (full slug or a unique part of one). Picks write
+  `config/models.json` and apply to new sessions. (It replaces the
+  original form-based `/tier` picker: the 2.4.5 TUI never rendered
+  those forms — decision 23.)
 - **Shadow review automation.** A CLI (`tools/shadow-review/`)
   periodically reviews the central log: agreement rates per question
   type, Jev calibration over *labeled* turns only, disagreement

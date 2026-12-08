@@ -34,8 +34,17 @@ export interface HostAdapter {
    *  text and may await decisions before the turn dispatches. */
   onPrompt(handler: (p: PromptEvent) => Promise<{ text: string }>): void
   /** Hold the current turn and ask the user a multiple-choice question.
-   *  Resolves with the chosen value, or undefined on cancel/timeout. */
+   *  Resolves with the chosen value, or undefined on cancel/timeout.
+   *  NOTE (field evidence, Dec 7 2026): on OpenCode 2.4.5's TUI these
+   *  forms never surfaced for the user — every ask went unanswered to
+   *  timeout. Kept for hosts that render forms; user-facing command
+   *  output must NOT depend on it (see showNotice). */
   holdAndAsk(sessionID: string, title: string, options: { value: string; label: string }[]): Promise<string | undefined>
+  /** Display a notice in the session transcript (a synthetic
+   *  message). This is the only reliable visible channel a plugin
+   *  command has: command return values are discarded (204, no
+   *  transcript entry) and forms may not render (above). */
+  showNotice(sessionID: string, text: string): Promise<void>
   /** Switch a session's model (provider slug, e.g. openrouter-style id). */
   switchModel(sessionID: string, providerID: string, modelID: string): Promise<void>
   /** Restrict the tool catalog for subsequent dispatches in a session.

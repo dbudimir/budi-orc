@@ -259,3 +259,16 @@ platform already has. They become settings, verified once during setup:
     local config in `~/.local/share/budi-orc/` (versioned, reversible).
     Promotions out of shadow mode are NEVER automated. Spec:
     subtask 14. Centralized/cross-user tuning is deep backlog.
+23. **One command namespace: `/orc`, form-free** (user, Dec 7, 2026;
+    supersedes the /tier UX half of decision 20). Field evidence:
+    OpenCode 2.4.5's TUI never rendered the plugin's session forms —
+    every continuity/visual ask and every /tier invocation in the
+    first local test went unanswered to timeout — and command return
+    values are discarded (204, no transcript entry). So: a single
+    `/orc` command with plain-argument subcommands (`/orc`,
+    `/orc tier <tier> [model]`, model = full slug or unique pool
+    substring), answering through synthetic transcript notices, the
+    one channel the TUI renders. Pool-only picks and
+    applies-to-new-sessions are unchanged. Forms remain the ask
+    mechanism for hosts that render them; on this host they degrade
+    to suggestion-after-timeout (60s cap, PR #18).
