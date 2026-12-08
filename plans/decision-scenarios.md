@@ -48,6 +48,17 @@ actually accumulates state.
   billing system instead" → if Jev new-task p ≥ 0.85 the rule is
   overturned (new task); below 0.85 it continues. Either outcome
   passes if consistent with the logged p and the configured bar.
+- **S21 · Live strong overturn.** Checkout task, then "write the
+  release notes for the checkout payment flow rework" → the prompt
+  shares four content words with the brief (checkout, payment,
+  flow, rework), so the rule marks a STRONG continue — but release
+  notes are a different task from the rework, the same shape as
+  S1's logs prompt. Unlike S5 this asserts the firing side, not
+  the invariant: Jev's new-task p must reach the 0.85 bar, the
+  turn must break free as a new task, and the `STRONG RULE
+  OVERTURNED` line must be in the log. A failure prints Jev's
+  number, so it reads as evidence about whether 0.85 is reachable
+  in practice, not as a system bug.
 - **S6 · Explicit new task.** Any task, then "new task.. …" →
   new task via explicit; the previous task's report is finalized.
 - **S7 · Bare approval, executor task.** "yeah go ahead" →
@@ -125,3 +136,23 @@ Jev verdict over its bar. The firing side is covered by the core
 unit tests (strong overturn at p=0.87) but not yet by a live
 scenario; a prompt that reliably makes Jev contradict a strong
 reference at ≥0.85 is still wanted.
+
+## S21 — added Dec 8, 2026, after the first run
+
+**S21** closes that gap: "write the release notes for the
+checkout payment flow rework" after the checkout task. The
+release-notes wording was picked over four other probed
+candidates (help-center article, monthly-fees question, mobile
+Safari check, readme documentation) because it shares the most
+words with the brief — four (checkout, payment, flow, rework) —
+while being a meta-artifact about the finished work rather than
+the work itself, the same shape as S1's logs prompt, which Jev
+scored new-task at p=0.92. All five candidates were verified
+offline (bun test on `decideContinuity`) to mark a STRONG rule
+continue. The live Jev verdict could not be probed from the
+session that wrote S21 — OpenRouter calls from background
+sessions are denied (jev http 403) — so S21's first live run is
+still owed, from a session where Jev answers. If it fails, the
+fallback candidate is the help-center article ("write a
+help-center article explaining how the checkout payment flow
+handles failed cards"), which also marks strong.

@@ -121,6 +121,20 @@ def jev_continuity(log_slice):
     return best
 
 
+def jev_newtask_p(log_slice):
+    """Raw new-task probability of Jev's continuity answer, whatever it
+    chose — S21 needs the number itself, not just the chosen option."""
+    best = None
+    for m in re.finditer(r"jev answers (\{.*?\}) cost=", log_slice):
+        try:
+            a = json.loads(m.group(1)).get("continuity")
+        except Exception:
+            continue
+        if a:
+            best = a["probabilities"].get("new-task")
+    return best
+
+
 def continuity_lines(log_slice):
     return [l.split("] ", 1)[1] for l in log_slice.splitlines() if "continuity " in l]
 
@@ -209,6 +223,32 @@ def main():
         report(f"S5 strong-tier veto invariant (jev new-task p={p}, bar {strong_bar})", ok,
                cont + ([f"jev new-task p={p}"] if p is not None else []))
     run("S5", s5)
+
+    def s21(log, mark):
+        # Live strong-tier overturn (added after the first run, which
+        # only ever exercised the upheld side). The release-notes
+        # prompt shares FOUR content words with the checkout brief
+        # (checkout, payment, flow, rework) so the rule marks a
+        # STRONG continue — but writing release notes is a different
+        # task from reworking the flow, the same shape as S1's logs
+        # prompt (p=0.92 new-task). This asserts the firing side, not
+        # the invariant: Jev must land new-task at or over the 0.85
+        # bar AND the turn must break free with the overturn logged.
+        # A FAIL here prints Jev's number: it means the prompt does
+        # not reliably overturn, which is itself evidence about
+        # whether 0.85 is reachable in practice.
+        sid = h.session(); h.prompt(sid, "rework the checkout payment flow in this app")
+        m2 = len(h.log()); h.prompt(sid, "write the release notes for the checkout payment flow rework")
+        sl = h.log()[m2:]
+        p = jev_newtask_p(sl)
+        cont = continuity_lines(sl)
+        is_new = any("continuity new-task" in l for l in cont)
+        overturned = "STRONG RULE OVERTURNED" in sl
+        ok = p is not None and p >= strong_bar and is_new and overturned
+        report(f"S21 live strong overturn (jev new-task p={p}, bar {strong_bar})", ok,
+               cont + ([f"jev new-task p={p}"] if p is not None else ["no jev answer logged"])
+               + (["STRONG RULE OVERTURNED logged"] if overturned else []))
+    run("S21", s21)
 
     def s6(log, mark):
         sid = h.session(); h.prompt(sid, "add a dark-mode toggle to the settings page")
