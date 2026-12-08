@@ -61,9 +61,11 @@ down the work.
   limits are per key and are the budget guardrail).
 - A key reachable by the plugin. It resolves in this order:
   `OPENROUTER_API_KEY` exported in the shell that launches
-  `opencode`, then the key OpenCode stored via `/connect`
-  (`~/.local/share/opencode/auth.json`). Either route feeds both
-  OpenCode's model calls and the plugin's Jev calls.
+  `opencode`, then OpenCode's credential store — in 2.4.5,
+  `/connect` writes to the `credential` table of
+  `~/.local/share/opencode/opencode.db` (the legacy `auth.json`
+  is also honored). Either route feeds both OpenCode's model
+  calls and the plugin's Jev calls.
 - Optional, for visual capture: Node + `playwright-core` and a
   Chromium (installed via `./install.sh --with-capture`).
 
