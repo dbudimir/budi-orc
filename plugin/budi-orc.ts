@@ -55,7 +55,7 @@ export default Plugin.define({
     })
     const resolved = resolveOpenRouterKey()
     const jev = resolved ? new OpenRouterJevClient(resolved.key) : undefined
-    log(`budi-orc loaded; jev=${jev ? `live (shadow mode, key from ${resolved!.source})` : "not configured (no key in env or OpenCode auth store)"}; sessions restored: ${sessions.size}; capabilities ${JSON.stringify(adapter.capabilities)}`)
+    log(`budi-orc loaded; jev=${jev ? `live (shadow mode, key from ${resolved!.source})` : "not configured (no key in env or OpenCode's credential store)"}; sessions restored: ${sessions.size}; capabilities ${JSON.stringify(adapter.capabilities)}`)
 
     // /tier commands (decision 20): overview + pool picker via the
     // session form; the pick writes config and applies next session.
