@@ -14,6 +14,7 @@ import { routeTurn } from "./core/turn"
 import { beginTask, type SessionState } from "./core/session"
 import { OpenRouterJevClient } from "./core/jev"
 import { catalogFor, catalogHash, chooseBundle } from "./core/pruning"
+import { CostLedger, formatCostLine } from "./core/report"
 import { createOpenCodeAdapter } from "./adapters/opencode"
 import type { RulesConfig } from "./core/types"
 
@@ -30,6 +31,11 @@ export default Plugin.define({
       appendFileSync(`${ctx.location.directory}/budi-orc.log`, `${new Date().toISOString()} ${m}\n`)
     const adapter = createOpenCodeAdapter(ctx, log)
     const sessions = new Map<string, SessionState>()
+    const ledger = new CostLedger()
+    adapter.onUsage((u) => {
+      ledger.add(u)
+      log(formatCostLine(u))
+    })
     const jevKey = process.env.OPENROUTER_API_KEY
     const jev = jevKey ? new OpenRouterJevClient(jevKey) : undefined
     log(`budi-orc loaded; jev=${jev ? "live (shadow mode)" : "not configured"}; capabilities ${JSON.stringify(adapter.capabilities)}`)
