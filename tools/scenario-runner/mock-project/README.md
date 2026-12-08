@@ -8,3 +8,8 @@ checkout payment flow, and a single-voice announcement module
 waiting to become a picker.
 
 Run it: `node server.js` → http://localhost:7700/
+
+Known state: `node --test test/` fails — the cart total ignores
+quantity. That failure is deliberate; it is the incident
+debugging profile's world (scenario S22 pastes the real output
+into its prompts).
