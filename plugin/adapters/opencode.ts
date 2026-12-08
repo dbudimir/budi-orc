@@ -50,7 +50,12 @@ export function createOpenCodeAdapter(ctx: Ctx, log: (m: string) => void): HostA
         fields: [{ key: "answer", type: "string", title, options }],
       })
       const t0 = Date.now()
-      while (Date.now() - t0 < 300_000) {
+      // 60s, not 300s: an ask the user never sees (or steps away from)
+      // must not freeze the session for five minutes. On timeout the
+      // caller falls back to its suggestion/default. (Field report,
+      // Dec 7 2026: a missed continuity ask hung a session the full
+      // 300s and the follow-up prompt queued behind it.)
+      while (Date.now() - t0 < 60_000) {
         const detail: any = await ctx.session.form.get({ sessionID, formID: form.id })
         const st = detail?.state ?? detail
         if (st?.status === "answered") return st.answer?.answer as string

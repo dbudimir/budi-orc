@@ -71,6 +71,30 @@ export const DEFAULT_CONTINUITY: ContinuityConfig = {
 const esc = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")
 const startsWithAny = (phrases: string[]) => new RegExp(`^(${phrases.map(esc).join("|")})\\b`, "i")
 const wholePromptAny = (phrases: string[]) => new RegExp(`^(${phrases.map(esc).join("|")})[.! ]*$`, "i")
+
+/**
+ * Bare approvals also arrive combined — "yeah go ahead", "yes do it",
+ * "ok sure" — which a whole-prompt match against single phrases
+ * misses (field report: "yeah go ahead" fell through to a continuity
+ * ask and hung a session for the full ask timeout). A prompt counts
+ * as a bare approval when every token in it comes from the approval
+ * phrases' vocabulary. Any content word ("yeah but change the
+ * color") disqualifies it.
+ */
+export function isBareApproval(text: string, phrases: string[]): boolean {
+  const vocab = new Set(phrases.flatMap((p) => p.toLowerCase().split(/\s+/)))
+  const tokens = text
+    .toLowerCase()
+    .replace(/[.!?,;:]+/g, " ")
+    .split(/\s+/)
+    .filter(Boolean)
+  return tokens.length > 0 && tokens.every((tok) => vocab.has(tok))
+}
+
+/** Status questions about the active task ("did you make the edit?",
+ *  "is it done?") are follow-ups, not new goals — they ask about the
+ *  task's state and name no new target. */
+const STATUS_QUESTION = /^(did|do|does|is|are|was|were|have|has|what happened|why did|why is)\b/i
 const containsAnyWord = (words: string[]) => new RegExp(`\\b(${words.map(esc).join("|")})\\b`, "i")
 
 export function decideContinuity(state: SessionState, text: string, cfg: ContinuityConfig = DEFAULT_CONTINUITY): ContinuityResult {
@@ -84,9 +108,14 @@ export function decideContinuity(state: SessionState, text: string, cfg: Continu
   if (startsWithAny(cfg.explicitContinue).test(t))
     return { outcome: "continue-same-phase", signal: "explicit: user said same task" }
 
-  // 2a. Bare approvals continue (esp. answers to an agent question).
-  if (wholePromptAny(cfg.bareApprovals).test(t))
+  // 2a. Bare approvals continue (esp. answers to an agent question),
+  // including natural combinations of approval phrases.
+  if (wholePromptAny(cfg.bareApprovals).test(t) || isBareApproval(t, cfg.bareApprovals))
     return { outcome: "continue-same-phase", signal: "bare approval" }
+
+  // 2a-ii. Status questions about the active task continue.
+  if (STATUS_QUESTION.test(t) && namedFiles(t).length === 0)
+    return { outcome: "continue-same-phase", signal: "status question about the active task" }
 
   const briefWords = new Set(contentWords(task.brief))
   const promptWords = contentWords(t)
