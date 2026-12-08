@@ -41,6 +41,17 @@ from dynamic_credentials import dynamic_credential_entry  # noqa: E402
 FOOTER = ("http://localhost:7700/ in the site footer can we make the footer taller "
           "and spread out the social icons, the social icons are too close together")
 
+OPUS = "anthropic/claude-opus-5.5"
+
+RATCHET_LINE = [
+    "restyle the site footer: make it taller, spread out the social icons, and add the css to the existing stylesheet",
+    "@planner rethink the footer layout from scratch — it keeps breaking at narrow widths; design an approach that cannot break at any screen size and lay out the steps",
+    "what files did you add the css to?",
+    "where is the new information stored?",
+    "change this to the brand color",
+    "ok now implement the first step of your layout plan",
+]
+
 PROFILES = {
     "1": [
         "scope out what would be required to give users the option to select multiple voices in the app menu",
@@ -121,12 +132,48 @@ class Rig:
             with urllib.request.urlopen(req, timeout=timeout) as x:
                 raw = x.read()
                 return x.status, json.loads(raw or b"{}")
-        except urllib.error.HTTPError:
-            return 0, {}
+        except urllib.error.HTTPError as e:
+            return e.code, {}
 
     def session(self):
         _, r = self.call("POST", "/api/session", {})
         return r["data"]["id"]
+
+    def set_model(self, sid, slug):
+        """Simulate the user picking a model in OpenCode (the TUI pick).
+
+        The V2 route wants the model nested — {"model": {"id", "providerID"}}
+        — and answers 204. The flat {"modelID", "providerID"} shape returns
+        400 and changes nothing (found Dec 8, 2026: the first C4/C4b pair ran
+        all-Sonnet because the pick never landed, and call() swallowed the
+        400). Assert the status so a broken pick can never pass silently.
+        """
+        status, _ = self.call("POST", f"/api/session/{sid}/model",
+                              {"model": {"id": slug, "providerID": "openrouter"}})
+        assert status in (200, 204), f"set_model({slug}) -> HTTP {status}"
+
+    def served_by_prompt(self, sid):
+        """Serving model per prompt, from the FINAL message list.
+
+        The live message list lags in-flight turns, so a snapshot taken right
+        after a prompt returns the previous turn's model (the first profile-4
+        run reported Sonnet for all six prompts in every cell). Instead, group
+        the completed session's steps by the user message that opened their
+        turn; a turn's serving model is its last step's model.
+        """
+        _, r = self.call("GET", f"/api/session/{sid}/message")
+        msgs = r.get("data", [])
+        if len(msgs) > 1 and msgs[-1].get("cost") is None:
+            msgs = list(reversed(msgs))  # newest-first listing
+        groups, cur = [], None
+        for m in msgs:
+            if m.get("cost") is None and (m.get("payload") or {}).get("text") is not None:
+                cur = []
+                groups.append(cur)
+            elif m.get("cost") is not None and cur is not None:
+                mid = m.get("model")
+                cur.append(mid.get("id") if isinstance(mid, dict) else mid)
+        return [g[-1] if g else None for g in groups]
 
     def prompt(self, sid, text, wait=300):
         self.call("POST", f"/api/session/{sid}/prompt", {"text": text})
@@ -196,14 +243,24 @@ def run_cell(cell):
     rig = Rig(cell.lower(), plugin)
     try:
         sid = rig.session()
-        prompts = profile_prompts(profile, rig.proj)
+        if profile == "4":
+            # The ratchet: treatment gets the @planner line verbatim;
+            # the control user escalates by picking Opus in the UI
+            # before prompt 2 (mention dropped — plain OpenCode has
+            # no @planner) and never switches back.
+            prompts = list(RATCHET_LINE) if plugin else \
+                [RATCHET_LINE[0], RATCHET_LINE[1].replace("@planner ", "")] + RATCHET_LINE[2:]
+        else:
+            prompts = profile_prompts(profile, rig.proj)
         per_prompt = []
         t0 = time.time()
-        for p in prompts:
+        for idx, p in enumerate(prompts):
             if p == "__RERUN__":
                 r = subprocess.run(["node", "--test", "test/cart.test.js"], cwd=rig.proj,
                                    capture_output=True, text=True, timeout=60)
                 p = "ran it again, here's what it says now:\n\n" + (r.stdout + r.stderr)[-2600:]
+            if profile == "4" and not plugin and idx == 1:
+                rig.set_model(sid, OPUS)
             tp = time.time()
             rig.prompt(sid, p)
             per_prompt.append(round(time.time() - tp, 1))
@@ -212,6 +269,8 @@ def run_cell(cell):
         result = {"cell": cell, "condition": "plugin" if plugin else "control",
                   "profile": profile, "wall_s": wall, "per_prompt_s": per_prompt, **u,
                   "step_detail": rig.step_detail(sid)}
+        if profile == "4":
+            result["served"] = rig.served_by_prompt(sid)
         if profile == "2":
             fixture = open(os.path.join(REPO, "tools", "scenario-runner", "mock-project", "src", "cart.js")).read()
             current = open(os.path.join(rig.proj, "src", "cart.js")).read()

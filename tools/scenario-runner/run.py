@@ -156,6 +156,43 @@ def serving_model(h, sid):
     return None
 
 
+def served_by_prompt(h, sid):
+    """Serving model per prompt, from the FINAL message list.
+
+    The live message list lags in-flight turns, so a snapshot taken right
+    after a prompt can return the previous turn's model (the first S24/S25
+    baseline reported stale models). Group the completed session's steps by
+    the user message that opened their turn; a turn's serving model is its
+    last step's model.
+    """
+    _, r = h.call("GET", f"/api/session/{sid}/message")
+    msgs = r.get("data", [])
+    if len(msgs) > 1 and msgs[-1].get("cost") is None:
+        msgs = list(reversed(msgs))  # newest-first listing
+    groups, cur = [], None
+    for m in msgs:
+        if m.get("cost") is None and (m.get("payload") or {}).get("text") is not None:
+            cur = []
+            groups.append(cur)
+        elif m.get("cost") is not None and cur is not None:
+            mid = m.get("model")
+            cur.append(mid.get("id") if isinstance(mid, dict) else mid)
+    return [g[-1] if g else None for g in groups]
+
+
+def tier_of(slug):
+    """Map a serving slug to its tier via the repo config's actives, so
+    scenario expectations are tier-based, not slug-based (the suite's scout
+    is DeepSeek, the user's local scout is Haiku — both are 'scout')."""
+    if not slug:
+        return None
+    cfg = json.loads((REPO / "config" / "models.json").read_text())
+    for tier, t in cfg.get("tiers", {}).items():
+        if t.get("active") == slug:
+            return tier
+    return None
+
+
 def continuity_lines(log_slice):
     return [l.split("] ", 1)[1] for l in log_slice.splitlines() if "continuity " in l]
 
@@ -502,22 +539,22 @@ def main():
         "change this to the brand color",
         "ok now implement the first step of your layout plan",
     ]
-    # Expected serving model per prompt (decision 29 behavior):
+    # Expected serving TIER per prompt (decision 29 behavior):
     # workhorse, frontier (escalation), scout detour, scout
     # detour, workhorse detour (an edit), frontier (switched back).
-    RATCHET_EXPECT = ["sonnet", "opus", "haiku", "haiku", "sonnet", "opus"]
+    # Tier-based, not slug-based: the suite config's scout is DeepSeek.
+    RATCHET_EXPECT = ["workhorse", "frontier", "scout", "scout", "workhorse", "frontier"]
 
     def ratchet(sid, label):
-        served = []
         dispatched = []
         for p in RATCHET_LINE:
             dispatched.append(h.prompt(sid, p) or "")
-            served.append(serving_model(h, sid) or "?")
-        hits = [any(x in (s or "") for x in [want]) for s, want in zip(served, RATCHET_EXPECT)]
+        served = [tier_of(s) for s in served_by_prompt(h, sid)]
+        hits = [s == want for s, want in zip(served, RATCHET_EXPECT)]
         note_ok = "switch" in (dispatched[2] or "").lower() and "budi-orc" in (dispatched[2] or "")
         ok = all(hits) and note_ok
         report(f"{label} ratchet: follow-ups detour down, next task prompt switches back", ok,
-               [f"served: {served}", f"expected tiers: {RATCHET_EXPECT}; detour note in prompt 3: {note_ok}"])
+               [f"served tiers: {served}", f"expected tiers: {RATCHET_EXPECT}; detour note in prompt 3: {note_ok}"])
 
     def s24(log, mark):
         ratchet(h.session(), "S24 (@planner escalation)")
@@ -529,19 +566,21 @@ def main():
         # prompt 1 on the default, then switch the session model
         # to Opus directly (the TUI pick) before prompt 2 — which
         # is the RATCHET_LINE escalation text WITHOUT the mention.
-        h.prompt(sid, RATCHET_LINE[0])
-        h.call("POST", f"/api/session/{sid}/model",
-               {"modelID": "anthropic/claude-opus-5.5", "providerID": "openrouter"})
-        served = ["anthropic/claude-sonnet-5.5"]
-        dispatched = [""]
+        dispatched = [h.prompt(sid, RATCHET_LINE[0]) or ""]
+        # The V2 model route wants the model nested and answers 204; the
+        # flat {"modelID", ...} shape 400s and changes nothing (found
+        # Dec 8, 2026 — the first S25 baseline never actually picked Opus).
+        status, _ = h.call("POST", f"/api/session/{sid}/model",
+                           {"model": {"id": "anthropic/claude-opus-5.5", "providerID": "openrouter"}})
+        assert status in (200, 204), f"S25 model pick -> HTTP {status}"
         for p in [RATCHET_LINE[1].replace("@planner ", "")] + RATCHET_LINE[2:]:
             dispatched.append(h.prompt(sid, p) or "")
-            served.append(serving_model(h, sid) or "?")
-        hits = [any(x in (s or "") for x in [want]) for s, want in zip(served, RATCHET_EXPECT)]
+        served = [tier_of(s) for s in served_by_prompt(h, sid)]
+        hits = [s == want for s, want in zip(served, RATCHET_EXPECT)]
         note_ok = "switch" in (dispatched[2] or "").lower() and "budi-orc" in (dispatched[2] or "")
         ok = all(hits) and note_ok
         report("S25 (explicit pick) ratchet: follow-ups detour down, next task prompt switches back", ok,
-               [f"served: {served}", f"expected tiers: {RATCHET_EXPECT}; detour note in prompt 3: {note_ok}"])
+               [f"served tiers: {served}", f"expected tiers: {RATCHET_EXPECT}; detour note in prompt 3: {note_ok}"])
     run("S25", s25)
 
     # --- S19: capture-unavailable honesty (separate install) ---

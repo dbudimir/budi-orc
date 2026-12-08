@@ -34,6 +34,11 @@ Runner: `tools/scenario-runner/ab_compare.py`
    prompt with real `node --test` output pasted in → "ran it again, here's
    what it says now" with a fresh real output.
 3. **Researcher** (1 session, 4 prompts): the four S23 questions, verbatim.
+4. **The ratchet line** (1 session, 6 prompts; added Dec 8, 2026 for
+   decision 29): the S24/S25 line — footer restyle → escalation to Opus
+   (treatment: `@planner`; control: the user picks Opus in the UI and
+   never switches back) → two status questions → a small edit →
+   "implement the first step of your layout plan".
 
 ## Results — first run (n=1 per cell)
 
@@ -96,6 +101,34 @@ logs: T1 $0.000170 (5 calls), T2 $0.000105 (2), T2b $0.000105, T2c
 $0.000105, T3 $0.000133 (4) — **$0.0006 across all five treatment runs
 combined**, i.e. the original "bounded under $0.001" claim holds and
 Jev moves nothing in the totals above.
+
+## Results — profile 4, the ratchet line (Dec 8, 2026)
+
+Treatment ran twice, consistently: **T4 $0.2967** (13 steps: Opus ×3,
+Haiku ×3, Sonnet ×7) and **T4b $0.3117** (14 steps: Opus ×2, Haiku ×4,
+Sonnet ×8) — within 5% of each other. Two things worth noting:
+
+- The trap is *partial* under today's plugin, not total: in both runs
+  some follow-ups broke away as new tasks and reached Haiku (3–4 steps),
+  and Opus only served the escalation turn (2–3 steps). Decision 29's
+  ratchet targets the remainder — the follow-ups that stay glued to the
+  task and inherit its model.
+- The treatment's cost is dominated by cache-write churn from its model
+  switches (T4b wrote ~96k cache tokens), the same bookkeeping tax as
+  the incident profile.
+
+**The first control pair is invalid and is not reported as a result.**
+C4 ($0.0673) and C4b ($0.0885) ran all-Sonnet: the harness's model-pick
+call used the wrong request shape for the V2 API (flat
+`{"modelID", "providerID"}` → HTTP 400, swallowed by the harness's error
+handling), so the control user never actually picked Opus. The same bug
+meant S25's "explicit pick" baseline never picked either, and the
+per-prompt serving-model snapshots in both harnesses read a message list
+that lags in-flight turns (all-Sonnet readings everywhere). All three
+defects are fixed in the harness (nested pick body + status assertion,
+serving models attributed from the final message list, tier-based
+expectations in S24/S25), and the corrected control pair was being
+re-run at the time of writing.
 
 ## Net picture
 
