@@ -83,3 +83,28 @@ describe("continuity phrases are config-tunable (14)", () => {
     expect(decideContinuity(base, "scrap that, start over").outcome).not.toBe("new-task") // default config: not a signal
   })
 })
+
+describe("field fixes: approvals and status questions (Dec 7, 2026)", () => {
+  const st: SessionState = {
+    activeTask: { id: "t9", brief: "remove the tabs from the settings, they are confusing", status: "in-progress", phase: "executor", agent: "executor", model: "m" },
+    filesInPlay: [],
+    openLoops: [],
+  }
+  test("combined bare approvals continue without asking", () => {
+    for (const p of ["yeah go ahead", "yes do it", "ok sure", "yeah please do it", "go ahead"]) {
+      expect(decideContinuity(st, p).outcome).toBe("continue-same-phase")
+    }
+  })
+  test("approval words plus real content are NOT bare approvals", () => {
+    const r = decideContinuity(st, "yeah go ahead and change the tab color to red")
+    expect(r.signal).not.toBe("bare approval")
+  })
+  test("status questions about the active task continue", () => {
+    expect(decideContinuity(st, "did you make the edit?").outcome).toBe("continue-same-phase")
+    expect(decideContinuity(st, "is it done?").outcome).toBe("continue-same-phase")
+  })
+  test("a request is not a status question", () => {
+    const r = decideContinuity(st, "can we put a similar section at the bottom of the preview screen?")
+    expect(r.signal).not.toBe("status question about the active task")
+  })
+})
