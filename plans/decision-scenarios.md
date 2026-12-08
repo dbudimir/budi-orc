@@ -120,6 +120,51 @@ actually accumulates state.
   prompt carries the [budi-orc] note. Global: the whole suite's
   log contains zero "holdAndAsk timed out".
 
+## Different prompting profiles
+
+S1–S21 all simulate one profile — **the feature builder**: a
+developer issuing short authored instructions across building
+sessions. Two further profiles stress the decision stack from
+opposite directions:
+
+- **S22 · Profile 2 — the incident debugger.** The prompts are
+  mostly *pasted machine output*, not authored instructions:
+  the suite runs the fixture's genuinely failing cart test
+  (`node --test`, actual 10 vs expected 30 — cartTotal ignores
+  quantity) and pastes the real output into "the checkout tests
+  are failing and I need to figure out why." A second turn
+  pastes a fresh run's output ("ran it again, here's what it
+  says now"). Expected: the diagnosis routes to the executor,
+  and the second dump **continues the same incident task** —
+  pasted vocabulary and a fresh-looking dump must not split it.
+  Stresses packet truncation on long pastes, glue from quoted
+  text, and continuity under content that is 95% not the user's
+  words.
+  **First run (Dec 8, 2026): PASSED, with a finding.** The
+  diagnosis routed executor and the second dump continued the
+  incident task — but the reference match fired on machine
+  boilerplate ("node, module, typeless, package, json,
+  warning…"): the incident task's *brief was extracted from the
+  pasted dump itself*, so continuity held via dump-to-dump
+  resemblance rather than the user's intent. Same-incident
+  dumps resemble each other, so it worked — but a different
+  error pasted mid-incident could fail to match and split,
+  and an unrelated task pasting similar Node boilerplate could
+  glue. Open design note: brief extraction on paste-first
+  prompts should weight the user's authored lines over the
+  pasted body.
+- **S23 · Profile 3 — the researcher.** No building at all:
+  four pure questions in one session (which footer concept
+  shipped and how they differ; how the payment retry works;
+  localStorage vs cookies for the theme preference; what breaks
+  if pageSize changes). The failure mode is the opposite of
+  glue — dispatching builders for questions, or hardening
+  questions into fake feature tasks. Invariant: the executor
+  never fires, capture never fires, no phase advances, and at
+  least 3 of the 4 questions route to scout.
+  **First run (Dec 8, 2026): PASSED clean** — routes were
+  scout ×4, no executor, no capture, no phase advance.
+
 ## Reading results
 
 Each scenario prints PASS/FAIL with the deciding log lines as

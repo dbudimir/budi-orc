@@ -416,6 +416,62 @@ def main():
                continuity_lines(sl) + [f"scenario wall time {time.time()-t0:.0f}s"])
     run("S20", s20)
 
+    # --- Profile 2: the incident debugger (S22) ---
+    # A completely different prompting profile from the feature
+    # builder: the user's prompts are mostly PASTED MACHINE OUTPUT,
+    # not authored instructions. The suite runs the fixture's
+    # genuinely failing cart test and pastes the real output in.
+    # Stresses: packet truncation on long pastes, pasted vocabulary
+    # gluing decisions, and continuity holding across an incident
+    # whose every message looks like a fresh dump.
+    def run_fixture_tests():
+        r = subprocess.run(["node", "--test", "test/cart.test.js"], cwd=h.proj,
+                           capture_output=True, text=True, timeout=60)
+        return (r.stdout + r.stderr)[-2600:]
+
+    def s22(log, mark):
+        out1 = run_fixture_tests()
+        sid = h.session()
+        h.prompt(sid, "the checkout tests are failing and I need to figure out why. here's the output:\n\n" + out1)
+        sl1 = h.log()[mark:]
+        route_ok = "route executor" in sl1
+        m2 = len(h.log())
+        out2 = run_fixture_tests()
+        h.prompt(sid, "ran it again, here's what it says now:\n\n" + out2)
+        sl2 = h.log()[m2:]
+        cont = continuity_lines(sl2)
+        cont_ok = any("continue" in l for l in cont) and not any("continuity new-task" in l for l in cont)
+        ok = route_ok and cont_ok
+        report("S22 incident profile: paste-driven debugging holds one task across dumps", ok,
+               [l.split("] ", 1)[1] for l in sl1.splitlines() if "route " in l][:1] + cont[:2])
+    run("S22", s22)
+
+    # --- Profile 3: the researcher (S23) ---
+    # No building at all: a session of pure questions about the
+    # project and tech choices. The failure mode here is the
+    # opposite of glue — dispatching builders for questions, or
+    # fragmenting/gluing the questions into fake feature tasks.
+    # Invariant: the executor never fires, capture never fires,
+    # no phase ever advances; at least 3 of 4 routes are scout.
+    def s23(log, mark):
+        sid = h.session()
+        questions = [
+            "what's the difference between the two footer concepts in the docs, and which one did we ship?",
+            "how does the payment retry work in this app?",
+            "should we use localStorage or cookies for the theme preference?",
+            "what would break if we changed pageSize in the config?",
+        ]
+        for q in questions:
+            h.prompt(sid, q)
+        sl = h.log()[mark:]
+        routes = re.findall(r"route (\w+) →", sl)
+        scout_count = routes.count("scout")
+        ok = ("executor" not in routes and scout_count >= 3
+              and "visual assumed: capture" not in sl and "phase advance" not in sl)
+        report(f"S23 researcher profile: questions stay lookups (routes: {routes})", ok,
+               [f"routes: {routes}", f"scout: {scout_count}/4; executor fired: {'executor' in routes}"])
+    run("S23", s23)
+
     # --- S19: capture-unavailable honesty (separate install) ---
     if not only or "S19" in only:
         h.stop()
