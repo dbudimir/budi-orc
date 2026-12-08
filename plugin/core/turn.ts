@@ -58,10 +58,12 @@ export async function routeTurn(
   // --- Continuity (04), before routing ---
   let continuity: TurnResult["continuity"]
   let contResult = session?.activeTask ? decideContinuity(session, ctx.text, deps.rules.continuity) : undefined
-  // A weak reference (single shared content word) is held until
-  // Jev has spoken: a confident Jev new-task verdict overturns it.
-  const pendingWeak = contResult?.weak ? contResult : undefined
-  if (contResult && !pendingWeak && contResult.outcome !== "jev" && contResult.outcome !== "ask") {
+  // A strength-marked rule continue (decision 26) is held until Jev
+  // has spoken: a confident Jev new-task verdict overturns it, at
+  // the strength's threshold. Unmarked outcomes (explicit signals,
+  // approvals) are overwhelming and finalize immediately.
+  const pendingPrior = contResult?.strength ? contResult : undefined
+  if (contResult && !pendingPrior && contResult.outcome !== "jev" && contResult.outcome !== "ask") {
     continuity = {
       outcome: contResult.outcome as ContinuityOutcome,
       signal: contResult.signal,
@@ -93,19 +95,27 @@ export async function routeTurn(
     }
   }
 
-  // --- Weak-reference veto (decision 25) ---
-  if (!continuity && pendingWeak) {
+  // --- Graded veto (decisions 25 + 26) ---
+  if (!continuity && pendingPrior) {
     const ja = answers?.answers.continuity
-    if (ja && ja.choice === "new-task" && topProbability(ja) >= 0.7) {
-      continuity = { outcome: "new-task", signal: `jev overturned weak reference (${pendingWeak.signal})`, via: "jev" }
-      log(`WEAK REFERENCE OVERTURNED: ${pendingWeak.signal}; jev=new-task p=${topProbability(ja)}`)
+    const threshold =
+      pendingPrior.strength === "strong"
+        ? (deps.rules.jevAuthority?.strongOverturn ?? 0.85)
+        : (deps.rules.jevAuthority?.weakOverturn ?? 0.7)
+    const jp = ja ? topProbability(ja) : 0
+    if (ja && ja.choice === "new-task" && jp >= threshold) {
+      continuity = { outcome: "new-task", signal: `jev overturned ${pendingPrior.strength} rule (${pendingPrior.signal})`, via: "jev" }
+      log(`${pendingPrior.strength!.toUpperCase()} RULE OVERTURNED: ${pendingPrior.signal}; jev=new-task p=${jp} ≥ ${threshold}`)
     } else {
-      continuity = { outcome: "continue-same-phase", signal: pendingWeak.signal, via: "rule" }
+      // A below-bar Jev disagreement is still review evidence.
+      if (ja && ja.choice === "new-task" && jp >= gate)
+        log(`jev disagreed with ${pendingPrior.strength} rule (new-task p=${jp} below the ${threshold} overturn bar) — rule upheld`)
+      continuity = { outcome: "continue-same-phase", signal: pendingPrior.signal, via: "rule" }
     }
   }
 
   // --- Resolve continuity from Jev / ask ---
-  if (!continuity && contResult && !pendingWeak) {
+  if (!continuity && contResult && !pendingPrior) {
     const ja = answers?.answers.continuity
     if (ja && topProbability(ja) >= gate) {
       continuity = { outcome: ja.choice as ContinuityOutcome, signal: `jev continuity p=${topProbability(ja)}`, via: "jev" }

@@ -35,11 +35,13 @@ export interface ContinuityResult {
   signal: string
   /** When outcome is "ask": the state-dependent suggestion. */
   suggestion?: "continue" | "new-task"
-  /** A continue decided on a SINGLE shared content word (and no
-   *  file-word match) is weak: turn.ts lets a confident Jev
-   *  new-task verdict (≥ 0.7) overturn it. Briefs are full
-   *  sentences; one shared word can be coincidence. */
-  weak?: boolean
+  /** Strength of a rule-decided continue (decision 26): turn.ts
+   *  lets a confident Jev new-task verdict overturn it, at a
+   *  threshold that rises with strength (weak ≥ 0.7, strong ≥
+   *  0.85 by default; both config, rules.json → jevAuthority).
+   *  Unmarked outcomes (explicit signals, approvals) are
+   *  overwhelming and never overturned. */
+  strength?: "weak" | "strong"
 }
 
 const STOPWORDS = new Set([
@@ -144,7 +146,7 @@ export function decideContinuity(state: SessionState, text: string, cfg: Continu
 
   // 2a-ii. Status questions about the active task continue.
   if (STATUS_QUESTION.test(t) && namedFiles(t).length === 0)
-    return { outcome: "continue-same-phase", signal: "status question about the active task" }
+    return { outcome: "continue-same-phase", signal: "status question about the active task", strength: "strong" }
 
   const briefWords = new Set(contentWords(task.brief))
   const promptWords = contentWords(t)
@@ -155,12 +157,12 @@ export function decideContinuity(state: SessionState, text: string, cfg: Continu
   const hasNewGoal =
     ACTION_VERBS.test(t) && novelWords.length >= 2 && overlap.length === 0 && filesOutside.length === files.length
 
-  // Match strength (field fix, Dec 8 2026): the catastrophic glue
-  // cases ("what", "task") are stopwords now and never reach here.
-  // What remains: a SINGLE shared content word is marked weak —
-  // the continue stands unless Jev confidently says new-task
-  // (turn.ts applies the veto). ≥2 shared words, or a shared word
-  // naming a file in play, is a strong reference.
+  // Match strength (field fix, Dec 8 2026; generalized by decision
+  // 26): the catastrophic glue cases ("what", "task") are stopwords
+  // now and never reach here. A SINGLE shared content word is a
+  // weak reference; ≥2 shared words, or a shared word naming a
+  // file in play, is strong. Either way the continue is marked —
+  // turn.ts applies the Jev veto at the strength's threshold.
   const fileWords = new Set(
     [...state.filesInPlay, ...namedFiles(task.brief)].flatMap((f) => contentWords(f.replace(/\.[a-z0-9]+$/i, ""))),
   )
@@ -172,22 +174,22 @@ export function decideContinuity(state: SessionState, text: string, cfg: Continu
     return {
       outcome: "continue-same-phase",
       signal: `references active task (${overlap.join(", ")})`,
-      ...(weakReference ? { weak: true } : {}),
+      strength: weakReference ? "weak" : "strong",
     }
 
   // 2c. Every named file is in play + a follow-up verb → continue.
   if (files.length > 0 && filesOutside.length === 0 && containsAnyWord(cfg.followUpVerbs).test(t))
-    return { outcome: "continue-same-phase", signal: "follow-up verb, files in play" }
+    return { outcome: "continue-same-phase", signal: "follow-up verb, files in play", strength: "strong" }
 
   // 2d. Follow-up verb with no new target at all → continue.
   if (containsAnyWord(cfg.followUpVerbs).test(t) && files.length === 0 && !hasNewGoal)
-    return { outcome: "continue-same-phase", signal: "follow-up verb, no new target" }
+    return { outcome: "continue-same-phase", signal: "follow-up verb, no new target", strength: "weak" }
 
   // 2e. Speaks to an open loop → continue.
   if (state.openLoops.length > 0) {
     const loopWords = new Set(state.openLoops.flatMap((l) => contentWords(l)))
     if (promptWords.some((w) => loopWords.has(w)))
-      return { outcome: "continue-same-phase", signal: "speaks to an open loop" }
+      return { outcome: "continue-same-phase", signal: "speaks to an open loop", strength: "strong" }
   }
 
   // 2f. New goal: action verb + novel content + nothing in play → new task.

@@ -336,5 +336,9 @@ platform already has. They become settings, verified once during setup:
     carries a strength (overwhelming / strong / weak), and the Jev
     confidence needed to overturn rises with strength. PR #26's
     weak-reference veto is the first instance of the pattern; this
-    decision generalizes it. Status: DRAFT — awaiting the user's
-    review of the spec before implementation.
+    decision generalizes it. Status: APPROVED Dec 8, 2026 with
+    the proposed defaults (strong bar 0.85, continuity first);
+    step 1 (continuity strong-tier veto, thresholds in
+    rules.json → jevAuthority) implemented in PR #28. Steps 2
+    (route flip) and 3 (bundle/visual formalization) pending
+    field data from step 1.

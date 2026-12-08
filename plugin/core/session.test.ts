@@ -155,9 +155,9 @@ describe("field fixes (Dec 8, 2026): brief-vocabulary glue", () => {
     }
     const weak = decideContinuity(footer, "where can i find the footer concepts in our app")
     expect(weak.outcome).toBe("continue-same-phase")
-    expect(weak.weak).toBe(true)
+    expect(weak.strength).toBe("weak")
     const strong = decideContinuity(footer, "make the footer taller please")
     expect(strong.outcome).toBe("continue-same-phase")
-    expect(strong.weak).toBeUndefined()
+    expect(strong.strength).toBe("strong")
   })
 })

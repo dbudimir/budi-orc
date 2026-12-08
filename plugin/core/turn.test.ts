@@ -170,3 +170,50 @@ describe("decision 25: weak-reference veto + phase successor", () => {
     expect(r.finalRoute).toBe("executor")
   })
 })
+
+describe("decision 26 step 1: strong-tier veto", () => {
+  // Brief/prompt share two content words (settings, toggle) → the
+  // reference rule fires at strong strength.
+  test("Jev new-task at 0.87 overturns a strong reference", async () => {
+    const jev = mockJev({
+      route: { choice: "planner", p: 0.8 },
+      continuity: { choice: "new-task", p: 0.87 },
+      visual: { choice: "none", p: 0.9 },
+    })
+    const r = await routeTurn({ text: "the settings toggle needs a complete rethink for billing" }, session, { rules: cfg, jev })
+    expect(r.continuity?.outcome).toBe("new-task")
+    expect(r.continuity?.via).toBe("jev")
+  })
+
+  test("Jev new-task at 0.80 does NOT overturn a strong reference (bar is 0.85)", async () => {
+    const jev = mockJev({
+      route: { choice: "planner", p: 0.8 },
+      continuity: { choice: "new-task", p: 0.8 },
+      visual: { choice: "none", p: 0.9 },
+    })
+    const r = await routeTurn({ text: "the settings toggle needs a complete rethink for billing" }, session, { rules: cfg, jev })
+    expect(r.continuity?.outcome).toBe("continue-same-phase")
+    expect(r.continuity?.via).toBe("rule")
+  })
+
+  test("the strong bar is config: jevAuthority.strongOverturn = 0.75 lets 0.80 through", async () => {
+    const jev = mockJev({
+      route: { choice: "planner", p: 0.8 },
+      continuity: { choice: "new-task", p: 0.8 },
+      visual: { choice: "none", p: 0.9 },
+    })
+    const tuned = { ...cfg, jevAuthority: { strongOverturn: 0.75 } }
+    const r = await routeTurn({ text: "the settings toggle needs a complete rethink for billing" }, session, { rules: tuned, jev })
+    expect(r.continuity?.outcome).toBe("new-task")
+  })
+
+  test("a status question is a strong prior too", async () => {
+    const jev = mockJev({
+      route: { choice: "scout", p: 0.8 },
+      continuity: { choice: "new-task", p: 0.9 },
+      visual: { choice: "none", p: 0.9 },
+    })
+    const r = await routeTurn({ text: "did you finish that?" }, session, { rules: cfg, jev })
+    expect(r.continuity?.outcome).toBe("new-task") // 0.9 ≥ 0.85 strong bar
+  })
+})
