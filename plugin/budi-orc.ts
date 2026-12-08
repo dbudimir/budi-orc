@@ -236,6 +236,10 @@ export default Plugin.define({
         },
       })
 
+      // A below-bar Jev disagreement with an upheld rule continue
+      // is announced in the prompt (decision 27) — visible and
+      // correctable, never a blocking ask.
+      if (result.continuityNote) notes.push(result.continuityNote)
       if (result.continuity) {
         log(`continuity ${result.continuity.outcome} via ${result.continuity.via} (${result.continuity.signal})`)
       }

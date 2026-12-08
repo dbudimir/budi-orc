@@ -342,3 +342,19 @@ platform already has. They become settings, verified once during setup:
     rules.json → jevAuthority) implemented in PR #28. Steps 2
     (route flip) and 3 (bundle/visual formalization) pending
     field data from step 1.
+27. **Below-bar Jev disagreements are announced, not just logged**
+    (Dec 8, 2026, from the S21/scenario-suite findings). When a
+    marked rule continue is upheld but Jev leaned new-task at or
+    over the announce floor (rules.json → jevAuthority →
+    announceFloor, default 0.35 — deliberately below the 0.6
+    confidence gate, since the S5 field shape, a Jev plurality
+    lean at p=0.44, previously vanished entirely: not overturned,
+    not logged, not announced), the upheld decision rides the
+    dispatched prompt as a [budi-orc] note naming Jev's lean and
+    the "new task" override. Still never a blocking ask
+    (decision 24 stands); the note makes the contested call
+    visible in the transcript and correctable by reply. The S21
+    finding behind it: strong overlap and Jev new-task confidence
+    are anticorrelated, so the strong tier's practical function
+    is evidence + visibility, with overturns living at the weak
+    tier.

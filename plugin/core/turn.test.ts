@@ -217,3 +217,64 @@ describe("decision 26 step 1: strong-tier veto", () => {
     expect(r.continuity?.outcome).toBe("new-task") // 0.9 ≥ 0.85 strong bar
   })
 })
+
+describe("decision 27: below-bar disagreements are announced", () => {
+  test("a strong continue with Jev leaning new-task at 0.44 (the S5 shape) carries the note", async () => {
+    const jev = mockJev({
+      route: { choice: "planner", p: 0.8 },
+      continuity: { choice: "new-task", p: 0.44 },
+      visual: { choice: "none", p: 0.9 },
+    })
+    const r = await routeTurn({ text: "the settings toggle needs a complete rethink for billing" }, session, { rules: cfg, jev })
+    expect(r.continuity?.outcome).toBe("continue-same-phase")
+    expect(r.continuity?.via).toBe("rule")
+    expect(r.continuityNote).toContain("Jev leaned new task (p=0.44)")
+    expect(r.continuityNote).toContain('Say "new task" if that\'s wrong')
+  })
+
+  test("a weak continue with a below-bar lean (0.5 < 0.7) carries the note too", async () => {
+    const jev = mockJev({
+      route: { choice: "scout", p: 0.8 },
+      continuity: { choice: "new-task", p: 0.5 },
+      visual: { choice: "none", p: 0.9 },
+    })
+    const plannerSession: SessionState = {
+      activeTask: { id: "t9", brief: "scope out multiple voices for the app menu", status: "in-progress", phase: "frontier", agent: "planner", model: "anthropic/claude-opus-5.5" },
+      catalogHash: "hash-p",
+      filesInPlay: [],
+      openLoops: [],
+    }
+    const r = await routeTurn({ text: "where is the menu code again" }, plannerSession, { rules: cfg, jev })
+    expect(r.continuity?.outcome).toBe("continue-same-phase")
+    expect(r.continuityNote).toContain("p=0.50")
+  })
+
+  test("a faint lean (0.2) stays silent, and Jev agreement never notes", async () => {
+    const faint = mockJev({
+      route: { choice: "planner", p: 0.8 },
+      continuity: { choice: "new-task", p: 0.2 },
+      visual: { choice: "none", p: 0.9 },
+    })
+    const r1 = await routeTurn({ text: "the settings toggle needs a complete rethink for billing" }, session, { rules: cfg, jev: faint })
+    expect(r1.continuityNote).toBeUndefined()
+    const agreeing = mockJev({
+      route: { choice: "executor", p: 0.8 },
+      continuity: { choice: "continue-same-phase", p: 0.95 },
+      visual: { choice: "none", p: 0.9 },
+    })
+    const r2 = await routeTurn({ text: "the settings toggle is misaligned, fix it" }, session, { rules: cfg, jev: agreeing })
+    expect(r2.continuity?.outcome).toBe("continue-same-phase")
+    expect(r2.continuityNote).toBeUndefined()
+  })
+
+  test("the announce floor is config: jevAuthority.announceFloor", async () => {
+    const jev = mockJev({
+      route: { choice: "planner", p: 0.8 },
+      continuity: { choice: "new-task", p: 0.44 },
+      visual: { choice: "none", p: 0.9 },
+    })
+    const tuned = { ...cfg, jevAuthority: { ...cfg.jevAuthority, announceFloor: 0.5 } }
+    const r = await routeTurn({ text: "the settings toggle needs a complete rethink for billing" }, session, { rules: tuned, jev })
+    expect(r.continuityNote).toBeUndefined() // 0.44 < tuned floor 0.5
+  })
+})

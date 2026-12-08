@@ -42,6 +42,11 @@ export interface TurnResult {
   jevAnswers?: JevAnswers
   shadowAgreement?: boolean
   visualRecommended: boolean
+  /** Announce-mode note for a below-bar Jev disagreement with a
+   *  marked rule continue (decision 27): the entry prepends it to
+   *  the dispatched prompt so the upheld-but-contested decision is
+   *  visible in the transcript and correctable by reply. */
+  continuityNote?: string
 }
 
 export async function routeTurn(
@@ -96,6 +101,7 @@ export async function routeTurn(
   }
 
   // --- Graded veto (decisions 25 + 26) ---
+  let continuityNote: string | undefined
   if (!continuity && pendingPrior) {
     const ja = answers?.answers.continuity
     const threshold =
@@ -107,9 +113,21 @@ export async function routeTurn(
       continuity = { outcome: "new-task", signal: `jev overturned ${pendingPrior.strength} rule (${pendingPrior.signal})`, via: "jev" }
       log(`${pendingPrior.strength!.toUpperCase()} RULE OVERTURNED: ${pendingPrior.signal}; jev=new-task p=${jp} ≥ ${threshold}`)
     } else {
-      // A below-bar Jev disagreement is still review evidence.
-      if (ja && ja.choice === "new-task" && jp >= gate)
-        log(`jev disagreed with ${pendingPrior.strength} rule (new-task p=${jp} below the ${threshold} overturn bar) — rule upheld`)
+      // A below-bar Jev disagreement is review evidence — and, at
+      // or over the announce floor, it is also surfaced to the user
+      // (decision 27): the rule is upheld, but the contested call
+      // rides the prompt as a note instead of living only in the
+      // log. The floor sits below the confidence gate on purpose:
+      // the S5 field shape (Jev plurality new-task at p=0.44
+      // against a strong continue) previously vanished entirely —
+      // not overturned, not logged, not announced.
+      const floor = deps.rules.jevAuthority?.announceFloor ?? 0.35
+      if (ja && ja.choice === "new-task" && jp >= floor) {
+        log(`jev disagreed with ${pendingPrior.strength} rule (new-task p=${jp} below the ${threshold} overturn bar) — rule upheld, announced`)
+        continuityNote =
+          `Continuing your current task ("${(session?.activeTask?.brief ?? "").slice(0, 60)}") — ` +
+          `Jev leaned new task (p=${jp.toFixed(2)}), not strongly enough to split it. Say "new task" if that's wrong.`
+      }
       continuity = { outcome: "continue-same-phase", signal: pendingPrior.signal, via: "rule" }
     }
   }
@@ -155,6 +173,7 @@ export async function routeTurn(
       jevCostUsd: answers?.costUsd,
       jevAnswers: answers,
       visualRecommended: answers?.answers.visual?.choice === "capture",
+      continuityNote,
     }
   }
 
@@ -208,5 +227,6 @@ export async function routeTurn(
     jevAnswers: answers,
     shadowAgreement,
     visualRecommended: answers?.answers.visual?.choice === "capture",
+    continuityNote,
   }
 }
