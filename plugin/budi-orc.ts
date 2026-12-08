@@ -13,6 +13,7 @@ import { appendFileSync } from "node:fs"
 import { routeTurn } from "./core/turn"
 import { beginTask, type SessionState } from "./core/session"
 import { OpenRouterJevClient } from "./core/jev"
+import { catalogFor, catalogHash, chooseBundle } from "./core/pruning"
 import { createOpenCodeAdapter } from "./adapters/opencode"
 import type { RulesConfig } from "./core/types"
 
@@ -60,7 +61,8 @@ export default Plugin.define({
         return { text: p.text }
       }
 
-      // New task (or first prompt): apply the routed tier pin.
+      // New task (or first prompt): apply the routed tier pin, and lock
+      // the phase's tool bundle (06) — chosen once, never re-picked per turn.
       const tier = ROUTE_TIER[result.finalRoute]
       if (tier) {
         const slug = models.tiers[tier].active as string
@@ -70,9 +72,16 @@ export default Plugin.define({
         } catch (e) {
           log(`switchModel failed: ${String(e).slice(0, 200)}`)
         }
+        const bundleChoice = chooseBundle({
+          route: result.finalRoute,
+          jevStatus: !jev ? "absent" : result.jevCalled ? "ok" : "error",
+          jevAnswer: result.jevAnswers?.answers.bundle,
+        })
+        log(`bundle ${bundleChoice.bundle} via ${bundleChoice.via} (${bundleChoice.reason})`)
+        adapter.restrictTools(p.sessionID, catalogFor(bundleChoice.bundle))
         sessions.set(
           p.sessionID,
-          beginTask(session ?? { filesInPlay: [], openLoops: [] }, p.text, tier, result.finalRoute, slug, `catalog:${result.finalRoute}`),
+          beginTask(session ?? { filesInPlay: [], openLoops: [] }, p.text, tier, result.finalRoute, slug, catalogHash(bundleChoice.bundle)),
         )
       } else {
         log(`route ${result.finalRoute} — no tier pin (explicit or user-selected); dispatching as-is`)

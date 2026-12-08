@@ -165,9 +165,9 @@ one key; it never enters this repo.
 | 03 | [Routing plugin: core + rules](initial-build/03-routing-plugin-rules.md) | 00, 02 | Done (Dec 7, 2026) | Fixture prompts classify exactly as specced (unit tests, no Jev) |
 | 04 | [Session continuity](initial-build/04-session-continuity.md) | 03 | Done (Dec 7, 2026) | Fixture state+prompt pairs; continuation prefix hash identical |
 | 05 | [Jev routing — shadow mode](initial-build/05-jev-routing-shadow.md) | 00a, 03, 04 | Done (Dec 7, 2026) | Shadow agreement report over the same fixtures |
-| 06 | [Tool-catalog pruning](initial-build/06-tool-catalog-pruning.md) | 00, 05 | Not started | Required tools never missing; stable prefix hash; net saving > 0 |
-| 07 | [Plan quality gate](initial-build/07-plan-quality-gate.md) | 05 | Not started | Complete vs. gappy fixture specs score correctly |
-| 08 | [Verification triage](initial-build/08-verification-triage.md) | 05 | Not started | Fixture diffs map to expected verification level |
+| 06 | [Tool-catalog pruning](initial-build/06-tool-catalog-pruning.md) | 00, 05 | Done (Dec 7, 2026) | Required tools never missing; stable prefix hash; net saving > 0 |
+| 07 | [Plan quality gate](initial-build/07-plan-quality-gate.md) | 05 | Done (Dec 7, 2026) | Complete vs. gappy fixture specs score correctly |
+| 08 | [Verification triage](initial-build/08-verification-triage.md) | 05 | Done (Dec 7, 2026) | Fixture diffs map to expected verification level |
 | 09 | [Visual capture](initial-build/09-visual-capture.md) | 00, 03 | Not started | Sample UI change yields captures in its report |
 | 10 | [Loop guard](initial-build/10-loop-guard.md) | 03 | Not started | Non-converging loop trips the cap and asks |
 | 11 | [Cache discipline validation](initial-build/11-cache-discipline.md) | 00 | Not started | Locked vs. changed catalog cache tokens, measured |
