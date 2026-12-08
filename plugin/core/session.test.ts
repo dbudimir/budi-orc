@@ -118,6 +118,24 @@ describe("deriveBrief: briefs come from authored lines (S22 finding)", () => {
     expect(brief).not.toContain("cartTotal(items)")
   })
 
+  test("machine English stays paste: a wrapped warning paragraph is not an authored tail", () => {
+    // Regression from the first live S22 verification: node's
+    // MODULE_TYPELESS warning wraps into grammatical sentences
+    // that pass per-line prose tests. Positionally it follows
+    // machine-shaped lines and runs long — it is paste.
+    const warning = [
+      "(node:5223) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///app/test/cart.test.js is not specified and it doesn't parse as CommonJS.",
+      "Reparsing as ES module because module syntax was detected. This incurs a performance overhead.",
+      'To eliminate this warning, add "type": "module" to /app/package.json.',
+      "(Use `node --trace-warnings ...` to show where the warning was created)",
+    ].join("\n")
+    const p = `the checkout tests are failing and I need to figure out why. here's the output:\n\n✖ cart total multiplies price by quantity (2.31ms)\nℹ tests 2\nℹ pass 1\nℹ fail 1\n${warning}`
+    const brief = deriveBrief(p)
+    expect(brief).toContain("the checkout tests are failing")
+    expect(brief).not.toContain("Reparsing")
+    expect(brief).not.toContain("MODULE_TYPELESS")
+  })
+
   test("an all-paste prompt falls back to a non-empty head", () => {
     const brief = deriveBrief(DUMP)
     expect(brief.length).toBeGreaterThan(0)
