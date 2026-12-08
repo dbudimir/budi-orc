@@ -326,3 +326,15 @@ platform already has. They become settings, verified once during setup:
     the task's model and tools when continuity continues — detour
     routing is a separate design question (cache cost of switching
     away and back), not yet built.
+26. **Rebalance rules and Jev** (drafted Dec 8, 2026, after the
+    decision-25 field fixes; spec in plans/decision-26-rebalance.md).
+    The deterministic layer keeps hard authority only where
+    determinism is true — explicit user signals and system
+    invariants (tier pins, cache boundaries, phase successors).
+    Interpretive decisions (continuity, route, bundle, visual)
+    become Jev-primary with graded rule priors: every rule outcome
+    carries a strength (overwhelming / strong / weak), and the Jev
+    confidence needed to overturn rises with strength. PR #26's
+    weak-reference veto is the first instance of the pattern; this
+    decision generalizes it. Status: DRAFT — awaiting the user's
+    review of the spec before implementation.
