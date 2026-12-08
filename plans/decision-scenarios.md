@@ -1,0 +1,203 @@
+# Decision test scenarios
+
+A reviewable, runnable suite that confirms the decision stack
+(decisions 24–26) behaves as intended against the real plugin on
+the pinned OpenCode build. Maintained alongside the code; field
+incidents become scenarios before they become fixes.
+
+Run: `tools/scenario-runner/run.py` (spins up the pinned build
+with the repo's plugin/config/tools, drives real prompts through
+the API, asserts on the plugin's own log lines, files, and the
+dispatched prompt text). Jev-dependent expectations are asserted
+as **invariants** (the outcome must be consistent with Jev's
+logged probabilities and the configured bars), never as exact
+probabilities — Jev is a live model, not a fixture.
+
+All scenarios run inside the fixture app in
+`tools/scenario-runner/mock-project/` — a small storefront with a
+home-page carousel, a footer whose design concepts are documented
+in `docs/footer-concepts.md`, a settings page with a dark-mode
+toggle, a checkout payment flow, a config file that really
+contains `maxRetry`, and a single-voice module waiting to become
+a picker. Every prompt in the suite references something that
+actually exists there, the dev server on :7700 serves the fixture
+itself (so captures show the real page), and edits land in real
+files that later scenarios can see — the way a working session
+actually accumulates state.
+
+## Continuity
+
+- **S1 · Field glue #1 (logs prompt).** Planner task active
+  (voice scoping), then: "can you pull the logs from this session
+  espacially as related to budi-orc so we can see what decisions
+  we made" → must NOT continue; new task, routed scout.
+- **S2 · Field glue #2 ("task").** Same setup, then: "copy these
+  files to my desktop... im curious why we stayed with opus when
+  we have clearly moved to a new task" → must NOT continue.
+- **S3 · Weak reference (footer concepts).** Footer task active,
+  then "where can i find the footer concepts in our app" → the
+  single-word reference is weak: invariant — if Jev's new-task
+  p ≥ 0.70 the turn is a new task, else it continues via the
+  rule; never an ask, never a hang.
+- **S4 · Strong reference holds.** Executor task (settings
+  toggle), then "the settings toggle is misaligned, fix it" →
+  continue-same-phase via rule, same locked catalog hash across
+  both turns, no model switch on the continuing turn.
+- **S5 · Strong-tier veto (invariant) + announce note.** Checkout
+  task, then "scrap the checkout payment flow and design a
+  subscription billing system instead" → if Jev new-task p ≥ 0.85
+  the rule is overturned (new task); below 0.85 it continues.
+  Either outcome passes if consistent with the logged p and the
+  configured bar. Since decision 27 (PR #30), S5 also asserts
+  the announce note: an upheld continue with Jev's lean at or
+  over the announce floor (0.35) must carry the "Jev leaned new
+  task" note in the dispatched prompt text (read from the prompt
+  POST response — the message-list endpoint lags in-flight
+  turns), and no other outcome may carry it. The note assertion
+  requires PR #30 merged; against pre-decision-27 code it fails
+  by design.
+- **S21 · Live strong overturn.** Checkout task, then "pull the
+  logs from this session and summarize what decisions we made
+  about the checkout payment flow" → the prompt shares three
+  content words with the brief (checkout, payment, flow), so the
+  rule marks a STRONG continue — but a meta-lookup about the work
+  is a different task from the work, the shape S1's logs prompt
+  proved (Jev p=0.92). Unlike S5 this asserts the firing side,
+  not the invariant: Jev's new-task p must reach the 0.85 bar,
+  the turn must break free as a new task, and the `STRONG RULE
+  OVERTURNED` line must be in the log. A failure prints Jev's
+  number, so it reads as evidence about whether 0.85 is reachable
+  in practice, not as a system bug.
+- **S6 · Explicit new task.** Any task, then "new task.. …" →
+  new task via explicit; the previous task's report is finalized.
+- **S7 · Bare approval, executor task.** "yeah go ahead" →
+  continue-same-phase, no phase advance.
+- **S8 · Approval words + content.** "yeah but change the color
+  to blue" → NOT a bare approval (no "bare approval" signal).
+- **S9 · Status question.** "did you make the edit?" →
+  continue via rule.
+
+## Phases
+
+- **S10 · Plan approval advances.** Planner task (voice scoping),
+  then "lets go with your reccomendatoins and stick with US
+  voices" → continue-next-phase; `phase advance: planner →
+  executor`; the task id in sessions.json is unchanged; the
+  build runs on the workhorse model. Mid-check: after the
+  scoping prompt, the open task already has a live report
+  (status "in progress").
+- **S11 · No advance on executor.** Executor task, then
+  "proceed" → no phase-advance line (the gate is planner-only).
+
+## Routing
+
+- **S12 · Lookup question → scout.** "what does a hash map do?"
+- **S13 · Concrete edit → executor.** "rename the variable
+  maxRetry to maxRetries in the config file".
+- **S14 · Scoping → planner.** The voice-scoping prompt on a
+  fresh session.
+- **S15 · Explicit @mention.** "@scout …" → explicit route; no
+  Jev call is made for that prompt (no "jev answers" line).
+
+## Visual
+
+- **S16 · Capture happens (field carousel prompt).** The footer
+  prompt with a localhost URL → visual assumed capture, the
+  announcement note rides the dispatched prompt, and a real
+  capture.png exists under the data dir after the turn.
+- **S17 · Explicit no visuals.** UI prompt + "no visuals" →
+  skip; no capture file, no capture promise.
+- **S18 · Not applicable.** A rename prompt → no visual
+  decision, no capture.
+- **S19 · Capture unavailable is honest.** Same carousel prompt
+  against an install WITHOUT tools/capture → visual degrades
+  to skip and the note says capture isn't set up; no promise.
+
+## Asks / announce (decision 24)
+
+- **S20 · Ambiguity never hangs.** Active task, then "hmm what
+  about performance" → the turn dispatches without any
+  holdAndAsk line; if an assumption was made, the dispatched
+  prompt carries the [budi-orc] note. Global: the whole suite's
+  log contains zero "holdAndAsk timed out".
+
+## Reading results
+
+Each scenario prints PASS/FAIL with the deciding log lines as
+evidence. A FAIL on an invariant scenario prints Jev's logged
+probabilities and the configured bars, so the disagreement is
+about the numbers, not about what the system did.
+
+## First run — Dec 8, 2026
+
+**21/21 passed** (~12 minutes, against the mock storefront).
+Notable numbers: S1's logs prompt broke free via Jev at p=0.92,
+S2 at p=0.76; S3's weak reference held because Jev put new-task
+at p=0.0; S5's strong reference held because Jev put new-task
+at p=0.44, under the 0.85 bar; S10 advanced planner → executor
+on the same task id with the live report already on disk; S16
+saved a real capture.png of the fixture's home page; zero
+holdAndAsk timeouts anywhere.
+
+Honest gap: this run exercised the **upheld** side of both veto
+invariants but never a live **overturn** — no marked rule met a
+Jev verdict over its bar. The firing side is covered by the core
+unit tests (strong overturn at p=0.87) but not yet by a live
+scenario; a prompt that reliably makes Jev contradict a strong
+reference at ≥0.85 is still wanted.
+
+## S21 — added Dec 8, 2026, after the first run
+
+**S21** closes that gap: "write the release notes for the
+checkout payment flow rework" after the checkout task. The
+release-notes wording was picked over four other probed
+candidates (help-center article, monthly-fees question, mobile
+Safari check, readme documentation) because it shares the most
+words with the brief — four (checkout, payment, flow, rework) —
+while being a meta-artifact about the finished work rather than
+the work itself, the same shape as S1's logs prompt, which Jev
+scored new-task at p=0.92. All five candidates were verified
+offline (bun test on `decideContinuity`) to mark a STRONG rule
+continue. The live Jev verdict could not be probed from the
+session that wrote S21 — OpenRouter calls from background
+sessions are denied (jev http 403) — so S21's first live run is
+still owed, from a session where Jev answers. If it fails, the
+fallback candidate is the help-center article ("write a
+help-center article explaining how the checkout payment flow
+handles failed cards"), which also marks strong.
+
+**Attempt 1 (Dec 8, 2026): FAILED, informatively.** Jev put
+new-task at **p=0.05** for the release-notes prompt — it read
+release notes as documenting the same work and *agreed* with
+the rule, so no veto question ever arose. The system behaved
+consistently; the scenario's premise was wrong. Release notes
+are a product OF the task; S1's shape is a lookup ABOUT a task.
+**Attempt 2** therefore uses the logs/meta shape directly:
+"pull the logs from this session and summarize what decisions
+we made about the checkout payment flow" (verified strong
+offline: checkout, payment, flow).
+
+**Attempt 2 (Dec 8, 2026): FAILED, identically — Jev p=0.05
+again.** Two genuinely different prompts, same number. The
+pattern is the finding: S1's logs prompt scored 0.92 because
+its subject (budi-orc itself) was disjoint from the active
+brief; both S21 prompts were *about the brief's own subject*,
+and on the brief's own subject Jev clusters at confident
+continue. Strong word overlap and Jev new-task confidence are
+anticorrelated — a prompt that shares three content words with
+the brief is, to Jev, almost definitionally about the task.
+Lowering the 0.85 bar would not have fired either attempt (0.05
+clears no plausible bar). Open design question, recorded for
+the step-1 field review: is the strong tier in practice an
+evidence-logging tier (below-bar disagreements are logged —
+that path works) with real overturns living at the weak tier,
+or is a strong-overturn prompt shape still unfound?
+
+**Decision 27 (Dec 8, 2026, PR #30) partially answers it:**
+whatever the strong tier is for overturning, its disagreements
+no longer live only in the log — a below-bar Jev lean at or
+over the announce floor (0.35) now rides the prompt as a
+[budi-orc] note naming the lean and the "new task" override,
+and S5 asserts that note's presence (and absence in every other
+outcome). The tier's practical function, on current evidence:
+evidence + visibility, with overturns at the weak tier.

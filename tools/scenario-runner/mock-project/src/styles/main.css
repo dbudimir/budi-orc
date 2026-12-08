@@ -1,0 +1,16 @@
+/* Storefront styles. Footer layout implements concept B
+   ("spread deck") from docs/footer-concepts.md. */
+body { font-family: system-ui, sans-serif; margin: 0; }
+.site-header { padding: 12px 20px; border-bottom: 1px solid #ddd; }
+.carousel { overflow: hidden; position: relative; }
+.carousel-track { display: flex; transition: transform 0.3s ease; }
+.slide { min-width: 100%; padding: 48px 20px; background: #f4f4f4; }
+
+#site-footer { background: #1c1c1e; color: #eee; padding: 16px 20px; }
+.footer-columns { display: flex; gap: 16px; }
+.footer-columns a { display: block; color: #bbb; text-decoration: none; }
+.footer-icons { display: flex; gap: 8px; margin-top: 12px; }
+.footer-icons .icon { width: 20px; height: 20px; background: #444; border-radius: 4px; }
+
+body.dark { background: #111; color: #eee; }
+.setting-row { display: flex; justify-content: space-between; padding: 8px 0; }

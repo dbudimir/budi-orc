@@ -1,0 +1,1 @@
+{"description":"Small demo storefront used as the scenario-runner fixture project.","name":"northwind-storefront","private":true,"scripts":{"start":"node server.js","test":"node --test test/"},"version":"0.4.0"}

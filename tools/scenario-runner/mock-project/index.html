@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>Northwind Storefront</title>
+  <link rel="stylesheet" href="/src/styles/main.css" />
+</head>
+<body>
+  <header class="site-header">
+    <nav id="app-menu"></nav>
+  </header>
+
+  <main>
+    <section class="carousel" id="home-carousel">
+      <button class="carousel-prev" aria-label="Previous slide">&#8592;</button>
+      <div class="carousel-track">
+        <article class="slide">Spring collection</article>
+        <article class="slide">Warehouse sale</article>
+        <article class="slide">New arrivals</article>
+      </div>
+      <button class="carousel-next" aria-label="Next slide">&#8594;</button>
+    </section>
+
+    <section id="product-grid"></section>
+  </main>
+
+  <footer id="site-footer"></footer>
+
+  <script type="module" src="/src/components/carousel.js"></script>
+  <script type="module" src="/src/components/footer.js"></script>
+  <script type="module" src="/src/menu.js"></script>
+</body>
+</html>
