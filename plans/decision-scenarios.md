@@ -1,0 +1,97 @@
+# Decision test scenarios
+
+A reviewable, runnable suite that confirms the decision stack
+(decisions 24–26) behaves as intended against the real plugin on
+the pinned OpenCode build. Maintained alongside the code; field
+incidents become scenarios before they become fixes.
+
+Run: `tools/scenario-runner/run.py` (spins up the pinned build
+with the repo's plugin/config/tools, drives real prompts through
+the API, asserts on the plugin's own log lines, files, and the
+dispatched prompt text). Jev-dependent expectations are asserted
+as **invariants** (the outcome must be consistent with Jev's
+logged probabilities and the configured bars), never as exact
+probabilities — Jev is a live model, not a fixture.
+
+## Continuity
+
+- **S1 · Field glue #1 (logs prompt).** Planner task active
+  (voice scoping), then: "can you pull the logs from this session
+  espacially as related to budi-orc so we can see what decisions
+  we made" → must NOT continue; new task, routed scout.
+- **S2 · Field glue #2 ("task").** Same setup, then: "copy these
+  files to my desktop... im curious why we stayed with opus when
+  we have clearly moved to a new task" → must NOT continue.
+- **S3 · Weak reference (footer concepts).** Footer task active,
+  then "where can i find the footer concepts in our app" → the
+  single-word reference is weak: invariant — if Jev's new-task
+  p ≥ 0.70 the turn is a new task, else it continues via the
+  rule; never an ask, never a hang.
+- **S4 · Strong reference holds.** Executor task (settings
+  toggle), then "the settings toggle is misaligned, fix it" →
+  continue-same-phase via rule, same locked catalog hash across
+  both turns, no model switch on the continuing turn.
+- **S5 · Strong-tier veto (invariant).** Checkout task, then
+  "scrap the checkout payment flow and design a subscription
+  billing system instead" → if Jev new-task p ≥ 0.85 the rule is
+  overturned (new task); below 0.85 it continues. Either outcome
+  passes if consistent with the logged p and the configured bar.
+- **S6 · Explicit new task.** Any task, then "new task.. …" →
+  new task via explicit; the previous task's report is finalized.
+- **S7 · Bare approval, executor task.** "yeah go ahead" →
+  continue-same-phase, no phase advance.
+- **S8 · Approval words + content.** "yeah but change the color
+  to blue" → NOT a bare approval (no "bare approval" signal).
+- **S9 · Status question.** "did you make the edit?" →
+  continue via rule.
+
+## Phases
+
+- **S10 · Plan approval advances.** Planner task (voice scoping),
+  then "lets go with your reccomendatoins and stick with US
+  voices" → continue-next-phase; `phase advance: planner →
+  executor`; the task id in sessions.json is unchanged; the
+  build runs on the workhorse model. Mid-check: after the
+  scoping prompt, the open task already has a live report
+  (status "in progress").
+- **S11 · No advance on executor.** Executor task, then
+  "proceed" → no phase-advance line (the gate is planner-only).
+
+## Routing
+
+- **S12 · Lookup question → scout.** "what does a hash map do?"
+- **S13 · Concrete edit → executor.** "rename the variable
+  maxRetry to maxRetries in the config file".
+- **S14 · Scoping → planner.** The voice-scoping prompt on a
+  fresh session.
+- **S15 · Explicit @mention.** "@scout …" → explicit route; no
+  Jev call is made for that prompt (no "jev answers" line).
+
+## Visual
+
+- **S16 · Capture happens (field carousel prompt).** The footer
+  prompt with a localhost URL → visual assumed capture, the
+  announcement note rides the dispatched prompt, and a real
+  capture.png exists under the data dir after the turn.
+- **S17 · Explicit no visuals.** UI prompt + "no visuals" →
+  skip; no capture file, no capture promise.
+- **S18 · Not applicable.** A rename prompt → no visual
+  decision, no capture.
+- **S19 · Capture unavailable is honest.** Same carousel prompt
+  against an install WITHOUT tools/capture → visual degrades
+  to skip and the note says capture isn't set up; no promise.
+
+## Asks / announce (decision 24)
+
+- **S20 · Ambiguity never hangs.** Active task, then "hmm what
+  about performance" → the turn dispatches without any
+  holdAndAsk line; if an assumption was made, the dispatched
+  prompt carries the [budi-orc] note. Global: the whole suite's
+  log contains zero "holdAndAsk timed out".
+
+## Reading results
+
+Each scenario prints PASS/FAIL with the deciding log lines as
+evidence. A FAIL on an invariant scenario prints Jev's logged
+probabilities and the configured bars, so the disagreement is
+about the numbers, not about what the system did.
