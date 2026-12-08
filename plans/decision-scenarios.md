@@ -43,11 +43,19 @@ actually accumulates state.
   toggle), then "the settings toggle is misaligned, fix it" →
   continue-same-phase via rule, same locked catalog hash across
   both turns, no model switch on the continuing turn.
-- **S5 · Strong-tier veto (invariant).** Checkout task, then
-  "scrap the checkout payment flow and design a subscription
-  billing system instead" → if Jev new-task p ≥ 0.85 the rule is
-  overturned (new task); below 0.85 it continues. Either outcome
-  passes if consistent with the logged p and the configured bar.
+- **S5 · Strong-tier veto (invariant) + announce note.** Checkout
+  task, then "scrap the checkout payment flow and design a
+  subscription billing system instead" → if Jev new-task p ≥ 0.85
+  the rule is overturned (new task); below 0.85 it continues.
+  Either outcome passes if consistent with the logged p and the
+  configured bar. Since decision 27 (PR #30), S5 also asserts
+  the announce note: an upheld continue with Jev's lean at or
+  over the announce floor (0.35) must carry the "Jev leaned new
+  task" note in the dispatched prompt text (read from the prompt
+  POST response — the message-list endpoint lags in-flight
+  turns), and no other outcome may carry it. The note assertion
+  requires PR #30 merged; against pre-decision-27 code it fails
+  by design.
 - **S21 · Live strong overturn.** Checkout task, then "pull the
   logs from this session and summarize what decisions we made
   about the checkout payment flow" → the prompt shares three
@@ -184,3 +192,12 @@ the step-1 field review: is the strong tier in practice an
 evidence-logging tier (below-bar disagreements are logged —
 that path works) with real overturns living at the weak tier,
 or is a strong-overturn prompt shape still unfound?
+
+**Decision 27 (Dec 8, 2026, PR #30) partially answers it:**
+whatever the strong tier is for overturning, its disagreements
+no longer live only in the log — a below-bar Jev lean at or
+over the announce floor (0.35) now rides the prompt as a
+[budi-orc] note naming the lean and the "new task" override,
+and S5 asserts that note's presence (and absence in every other
+outcome). The tier's practical function, on current evidence:
+evidence + visibility, with overturns at the weak tier.

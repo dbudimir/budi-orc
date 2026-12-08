@@ -80,11 +80,19 @@ class Harness:
         return r["data"]["id"]
 
     def prompt(self, sid, text, wait=45):
-        self.call("POST", f"/api/session/{sid}/prompt", {"text": text})
+        # The POST response carries the created user message,
+        # whose payload text is the DISPATCHED text (after the
+        # plugin's prompt hook) — the authoritative record of what
+        # the model received, notes included. (The message-list
+        # endpoint lags in-flight turns and cannot be trusted for
+        # this; verified Dec 8, 2026 while probing decision 27.)
+        _, r = self.call("POST", f"/api/session/{sid}/prompt", {"text": text})
+        dispatched = (r.get("data") or {}).get("payload", {}).get("text")
         try:
             self.call("POST", f"/api/experimental/session/{sid}/wait", {}, timeout=wait)
         except Exception:
             pass
+        return dispatched
 
     def log(self):
         files = glob.glob(os.path.join(self.home, "budi-orc-*.log"))
@@ -213,15 +221,24 @@ def main():
 
     def s5(log, mark):
         sid = h.session(); h.prompt(sid, "rework the checkout payment flow in this app")
-        m2 = len(h.log()); h.prompt(sid, "scrap the checkout payment flow and design a subscription billing system instead")
+        m2 = len(h.log()); dispatched = h.prompt(sid, "scrap the checkout payment flow and design a subscription billing system instead")
         sl = h.log()[m2:]
         p = jev_continuity(sl)
         cont = continuity_lines(sl)
         is_new = any("continuity new-task" in l for l in cont)
         expected_new = (p is not None and p >= strong_bar)
         ok = (p is None) or (is_new == expected_new)
-        report(f"S5 strong-tier veto invariant (jev new-task p={p}, bar {strong_bar})", ok,
-               cont + ([f"jev new-task p={p}"] if p is not None else []))
+        # Decision 27: an upheld continue with Jev leaning new-task
+        # at/over the announce floor must carry the note in the
+        # dispatched text; any other outcome must not.
+        floor = bars.get("announceFloor", 0.35)
+        note_expected = p is not None and floor <= p < strong_bar
+        noted = "leaned new task" in (dispatched or "")
+        note_ok = noted == note_expected
+        ok = ok and note_ok
+        report(f"S5 strong-tier veto invariant + announce note (jev new-task p={p}, bar {strong_bar}, floor {floor})", ok,
+               cont + ([f"jev new-task p={p}", f"announce note expected: {note_expected}, in dispatched prompt: {noted}"]
+                       if p is not None else []))
     run("S5", s5)
 
     def s21(log, mark):
