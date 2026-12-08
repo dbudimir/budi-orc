@@ -171,18 +171,15 @@ A user is mid-task on workhorse work, hits a hard part, and
 escalates to frontier by hand — then forgets (or never knew) to
 come back down. The follow-ups are trivial; on plain OpenCode
 they run on the escalated model forever, because the session
-model is whatever was picked last. Decision 29 (warn-and-
-detour): when a follow-up's standalone route is a cheaper tier
-than the task's current tier, the plugin announces the switch
-in the prompt note, dispatches that one turn on the cheaper
-model, and the next on-task prompt returns to the escalated
-model. Cache safety: the detour turn writes its own model's
-cache (cheap tier, amortized over the lookup's steps) and the
-return reads the escalated model's still-warm cache (5-minute
-TTL) plus a small write for the appended exchange; model
-switches happen only at prompt boundaries, and the detour
-never goes below the tier the follow-up's own work needs (an
-edit detours to workhorse, not scout).
+model is whatever was picked last. Decision 29 proposed
+warn-and-detour (announce, dispatch the follow-up on the
+cheaper tier, switch back on the next on-task prompt) — and
+decision 30 REJECTED that mechanism the same day, on this
+profile's own A/B numbers: the switching the plugin already
+does costs ~83% more than never switching (cache-prefix
+rebuilds dominate), so adding per-prompt detours is the wrong
+shape. The problem stays open; this profile stays as its
+standing measurement, and S24/S25 are now probes (below).
 
 The prompt line (both scenarios; S25 drops the mention and
 sets the session model to Opus directly, simulating the TUI
@@ -202,9 +199,17 @@ pick):
    **frontier again** (switched back)
 
 Serving models are read from the session's own messages.
-These are SPEC scenarios: against pre-decision-29 code they
-fail — prompts 3–5 serve on frontier — which is the baseline
-the A/B profile 4 prices.
+These scenarios are PROBES since decision 30: they run the
+line, report the served tier per prompt, and do not count in
+the suite's pass rate. A probe trips if the full detour
+pattern (scout, scout, workhorse on prompts 3–5 with the
+announcement note, frontier restored on prompt 6) ever
+appears — meaning some change has revived per-prompt
+switching and decision 30 needs re-review. The per-prompt
+expectations in the list above remain as the record of the
+rejected design and as the routing half of the bar: any
+future mechanism must match that routing AND beat the
+stuck-user control's cost in A/B profile 4.
 
 ## Reading results
 

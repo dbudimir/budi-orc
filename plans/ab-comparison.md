@@ -117,18 +117,31 @@ Sonnet ×8) — within 5% of each other. Two things worth noting:
   switches (T4b wrote ~96k cache tokens), the same bookkeeping tax as
   the incident profile.
 
-**The first control pair is invalid and is not reported as a result.**
-C4 ($0.0673) and C4b ($0.0885) ran all-Sonnet: the harness's model-pick
-call used the wrong request shape for the V2 API (flat
-`{"modelID", "providerID"}` → HTTP 400, swallowed by the harness's error
-handling), so the control user never actually picked Opus. The same bug
-meant S25's "explicit pick" baseline never picked either, and the
-per-prompt serving-model snapshots in both harnesses read a message list
-that lags in-flight turns (all-Sonnet readings everywhere). All three
-defects are fixed in the harness (nested pick body + status assertion,
-serving models attributed from the final message list, tier-based
-expectations in S24/S25), and the corrected control pair was being
-re-run at the time of writing.
+**The first control pair was invalid and is not reported as a result.**
+It ran all-Sonnet: the harness's model-pick call used the wrong request
+shape for the V2 API (flat `{"modelID", "providerID"}` → HTTP 400,
+swallowed by the harness's error handling), so the control user never
+actually picked Opus. The same bug meant S25's "explicit pick" baseline
+never picked either, and the per-prompt serving-model snapshots in both
+harnesses read a message list that lags in-flight turns (all-Sonnet
+readings everywhere). All three defects are fixed in the harness
+(nested pick body + status assertion, serving models attributed from
+the final message list grouped by turn, tier-based expectations in
+S24/S25).
+
+**Corrected control pair (fixed harness, n=2): C4 $0.1525** (14 steps:
+Opus ×9, Sonnet ×5) and **C4b $0.1795** (12 steps: Opus ×8, Sonnet ×4)
+— average **$0.166**, against the treatment's **$0.304** average. Read
+that again: on the ratchet line, today's plugin costs ~83% *more* than
+the user who picks Opus and never switches back. The stuck user pays
+Opus rates but keeps one warm cache (~15k cache-write tokens); the
+plugin's own switches — escalation, breakaway detours, returns — burn
+~96k cache-write tokens, more than the Haiku steps save. This is the
+cache-discipline constraint biting the plugin itself, and it sets
+decision 29's real bar: the ratchet only pays if its switches are
+rarer and more deliberate than the switching the plugin already does.
+A detour that flutters will lose money exactly the way the current
+build does on this line.
 
 ## Net picture
 

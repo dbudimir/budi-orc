@@ -373,7 +373,8 @@ platform already has. They become settings, verified once during setup:
     genuinely are in play). Prompts without a paste are
     unchanged; an all-paste prompt falls back to its head.
 29. **Warn-and-detour: the ratchet** (Dec 8, 2026, the user's
-    mechanism pick). A manual escalation (an @mention to a
+    mechanism pick; MECHANISM REJECTED by decision 30 the same
+    day — kept here as the record of what was considered). A manual escalation (an @mention to a
     higher tier, or an explicit model pick) otherwise strands
     every later follow-up on the expensive model — trivial
     questions included — because continuations never re-route
@@ -394,3 +395,24 @@ platform already has. They become settings, verified once during setup:
     appended exchange. Spec scenarios S24 (@mention path) and
     S25 (explicit-pick path) in plans/decision-scenarios.md;
     A/B profile 4 prices the trap against plain OpenCode.
+30. **The ratchet mechanism is rejected; the problem stays
+    open** (Dec 8, 2026, the user's call on the A/B profile-4
+    evidence). The numbers: treatment avg $0.304 vs the
+    stuck-on-Opus control's avg $0.166 (n=2 each) — the
+    switching the plugin already does costs ~83% MORE than
+    never switching at all, because every switch pays a
+    cache-prefix rebuild (~96k cache-write tokens vs the
+    control's ~15k warm cache). Warn-and-detour would add
+    still more switches to a system already losing money by
+    switching; per-prompt detours are the wrong shape for
+    the fix, whatever the routing logic. What survives: the
+    problem is real — a manual escalation strands trivial
+    follow-ups on the frontier model — and it stays open.
+    Profile 4 and S24/S25 stay as the standing measurement:
+    any future mechanism must beat the stuck-user control's
+    cost on this line, not merely route the follow-ups to
+    the right tier. S24/S25 accordingly become probes: they
+    run and report the served tiers, and trip if the full
+    detour pattern ever appears (meaning some change has
+    revived per-prompt switching and decision 30 needs
+    re-review).
