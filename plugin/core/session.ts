@@ -13,6 +13,8 @@ export interface ActiveTask {
   phase: string
   agent: string
   model: string
+  /** Visual capture decision for this task (09): "capture" | "skip". */
+  visual?: string
 }
 
 export interface SessionState {
