@@ -6,7 +6,7 @@
 // Jev call per non-explicit prompt carries route + continuity +
 // visual questions; rule decisions win, disagreements are logged).
 // Subtask 13 adds: the central log + persisted session state
-// (decision 21), the /tier commands (decision 20), the visual
+// (decision 21), the /orc command (decision 23), the visual
 // capture ask on new visual tasks (09), and a report file per
 // completed task.
 
@@ -21,7 +21,7 @@ import { buildTaskReport, CostLedger, formatCostLine } from "./core/report"
 import { decideVisual } from "./core/visual"
 import { appendCentralLog, dataDir, loadSessions, saveSessions } from "./core/store"
 import { resolveOpenRouterKey } from "./core/credentials"
-import { applyTierPick, formatTierSummary, parseTierArg, TIER_NAMES, type ModelsConfig } from "./core/tiers"
+import { applyTierPick, formatTierDetail, formatTierSummary, ORC_USAGE, parseOrcArgs, resolvePoolPick, type ModelsConfig } from "./core/tiers"
 import { createOpenCodeAdapter } from "./adapters/opencode"
 import type { RulesConfig } from "./core/types"
 
@@ -39,7 +39,7 @@ export default Plugin.define({
     const adapter = createOpenCodeAdapter(ctx, log)
     const sessions = new Map<string, SessionState>(Object.entries(loadSessions()))
     // Each session keeps the models snapshot from its first prompt, so
-    // a /tier pick applies to NEW sessions only (clean boundary, 11).
+    // an /orc tier pick applies to NEW sessions only (clean boundary, 11).
     const sessionModels = new Map<string, ModelsConfig>()
     const persist = () => {
       try {
@@ -57,15 +57,18 @@ export default Plugin.define({
     const jev = resolved ? new OpenRouterJevClient(resolved.key) : undefined
     log(`budi-orc loaded; jev=${jev ? `live (shadow mode, key from ${resolved!.source})` : "not configured (no key in env or OpenCode's credential store)"}; sessions restored: ${sessions.size}; capabilities ${JSON.stringify(adapter.capabilities)}`)
 
-    // /tier commands (decision 20): overview + pool picker via the
-    // session form; the pick writes config and applies next session.
+    // /orc command (decision 23, superseding the /tier forms of
+    // decision 20): form-free. The 2.4.5 TUI never rendered the
+    // session forms /tier depended on — every invocation timed out
+    // unseen in the field. /orc takes plain arguments and answers
+    // through synthetic notices, the one channel the TUI renders.
     const anyCtx = ctx as any
     if (typeof anyCtx.command?.transform === "function") {
       anyCtx.command
         .transform((editor: any) => {
           editor.add({
-            name: "tier",
-            description: "Show model tiers, or pick a tier's active model from its pool: /tier [scout|workhorse|frontier]",
+            name: "orc",
+            description: "budi-orc: status and model tiers — /orc · /orc tier <tier> [model]",
             execute: async (inv: any) => {
               const sessionID: string = inv.sessionID
               const argText =
@@ -74,37 +77,42 @@ export default Plugin.define({
                   : Array.isArray(inv.prompt?.parts)
                     ? inv.prompt.parts.map((x: any) => x?.text ?? "").join(" ")
                     : ""
-              let tier = parseTierArg(argText)
-              if (!tier) {
-                const picked = await adapter.holdAndAsk(
-                  sessionID,
-                  `Model tiers (active applies to new sessions):\n${formatTierSummary(models)}\nWhich tier do you want to change?`,
-                  TIER_NAMES.map((n) => ({ value: n, label: n })),
+              const args = parseOrcArgs(argText)
+              const notice = (body: string) => adapter.showNotice(sessionID, `budi-orc · informational only, no action needed\n${body}`)
+              log(`orc command: ${argText.trim().slice(0, 80) || "(bare)"}`)
+              if (args.kind === "status") {
+                await notice(
+                  `status: jev ${jev ? `live (shadow mode, key from ${resolved!.source})` : "not configured"} · sessions tracked: ${sessions.size}\n${formatTierSummary(models)}\n\n${ORC_USAGE}`,
                 )
-                tier = TIER_NAMES.includes(picked ?? "") ? (picked as string) : undefined
-                if (!tier) return
+                return
               }
-              const t = models.tiers[tier]
-              const pick = await adapter.holdAndAsk(
-                sessionID,
-                `${tier}: active is ${t.active}. Pick the new active model from the pool (applies to new sessions):`,
-                t.pool.map((s) => ({ value: s, label: s })),
-              )
-              if (!pick) return
-              const result = applyTierPick(models, tier, pick)
+              if (args.kind === "tier-show") {
+                await notice(args.tier ? formatTierDetail(models, args.tier) : `${formatTierSummary(models)}\n\n${ORC_USAGE}`)
+                return
+              }
+              // tier-set
+              const resolvedPick = resolvePoolPick(models, args.tier, args.query)
+              if (!resolvedPick.ok) {
+                log(`orc tier set refused: ${resolvedPick.reason}`)
+                await notice(`couldn't set ${args.tier}: ${resolvedPick.reason}`)
+                return
+              }
+              const result = applyTierPick(models, args.tier, resolvedPick.slug)
               if (!result.ok) {
-                log(`tier pick refused: ${result.reason}`)
+                log(`orc tier set refused: ${result.reason}`)
+                await notice(`couldn't set ${args.tier}: ${result.reason}`)
                 return
               }
               models = result.models
               await Bun.write(new URL("config/models.json", root), JSON.stringify(models, null, 2) + "\n")
-              log(`tier ${tier} active → ${pick} (written to config/models.json; applies to new sessions)`)
+              log(`tier ${args.tier} active → ${resolvedPick.slug} (written to config/models.json; applies to new sessions)`)
+              await notice(`done: ${args.tier} active is now ${resolvedPick.slug} (applies to new sessions)`)
             },
           })
         })
         .catch((e: unknown) => log(`command registration failed: ${String(e).slice(0, 160)}`))
     } else {
-      log("command domain unavailable in this host — /tier not registered")
+      log("command domain unavailable in this host — /orc not registered")
     }
 
     adapter.onPrompt(async (p) => {

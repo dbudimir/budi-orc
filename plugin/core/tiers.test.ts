@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test"
-import { applyTierPick, formatTierSummary, parseTierArg, type ModelsConfig } from "./tiers"
+import { applyTierPick, formatTierSummary, parseOrcArgs, parseTierArg, resolvePoolPick, type ModelsConfig } from "./tiers"
 
 const models: ModelsConfig = {
   tiers: {
@@ -31,5 +31,36 @@ describe("decision 20: /tier logic", () => {
     if (!bad.ok) expect(bad.reason).toContain("not in the scout pool")
     // original config untouched
     expect(models.tiers.scout.active).toBe("deepseek/deepseek-v4.1-flash")
+  })
+})
+
+describe("decision 23: /orc parsing and pool resolution", () => {
+  test("parseOrcArgs covers the subcommand shapes", () => {
+    expect(parseOrcArgs("")).toEqual({ kind: "status" })
+    expect(parseOrcArgs("/orc")).toEqual({ kind: "status" })
+    expect(parseOrcArgs("tier")).toEqual({ kind: "tier-show" })
+    expect(parseOrcArgs("tier scout")).toEqual({ kind: "tier-show", tier: "scout" })
+    expect(parseOrcArgs("tier scout anthropic/claude-haiku-5.5")).toEqual({ kind: "tier-set", tier: "scout", query: "anthropic/claude-haiku-5.5" })
+    expect(parseOrcArgs("tier scout haiku")).toEqual({ kind: "tier-set", tier: "scout", query: "haiku" })
+    expect(parseOrcArgs("tier scout claude haiku")).toEqual({ kind: "tier-set", tier: "scout", query: "claude-haiku" })
+  })
+  test("resolvePoolPick: exact, unique substring, ambiguous, absent", () => {
+    expect(resolvePoolPick(models, "scout", "anthropic/claude-haiku-5.5")).toEqual({ ok: true, slug: "anthropic/claude-haiku-5.5" })
+    expect(resolvePoolPick(models, "scout", "haiku")).toEqual({ ok: true, slug: "anthropic/claude-haiku-5.5" })
+    const amb = resolvePoolPick(models, "scout", "l")
+    expect(amb.ok).toBe(false)
+    if (!amb.ok) expect(amb.reason).toContain("more than one")
+    const absent = resolvePoolPick(models, "scout", "llama")
+    expect(absent.ok).toBe(false)
+    if (!absent.ok) expect(absent.reason).toContain("not in the scout pool")
+  })
+  test("a resolved pick applies through applyTierPick", () => {
+    const r = resolvePoolPick(models, "scout", "haiku")
+    expect(r.ok).toBe(true)
+    if (r.ok) {
+      const applied = applyTierPick(models, "scout", r.slug)
+      expect(applied.ok).toBe(true)
+      if (applied.ok) expect(applied.models.tiers.scout.active).toBe("anthropic/claude-haiku-5.5")
+    }
   })
 })

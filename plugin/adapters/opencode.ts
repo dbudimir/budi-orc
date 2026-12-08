@@ -66,6 +66,18 @@ export function createOpenCodeAdapter(ctx: Ctx, log: (m: string) => void): HostA
       return undefined
     },
 
+    async showNotice(sessionID, text) {
+      // Synthetic messages are the one command-output channel the
+      // 2.4.5 TUI actually renders (verified live, Dec 7 2026:
+      // command return values are discarded with a 204 and no
+      // transcript entry; session forms never surfaced at all).
+      try {
+        await ctx.session.synthetic({ sessionID, text })
+      } catch (e) {
+        log(`showNotice failed: ${String(e).slice(0, 120)}`)
+      }
+    },
+
     async switchModel(sessionID, providerID, modelID) {
       await ctx.session.switchModel({ sessionID, model: { id: modelID, providerID } })
     },

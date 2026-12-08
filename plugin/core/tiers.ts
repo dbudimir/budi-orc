@@ -1,7 +1,9 @@
-// Tier configuration logic (decision 20): the /tier command's brain.
-// Host-neutral and fully testable — the plugin entry only supplies the
-// form primitive and the file write. A pick is valid only if the slug
-// is in the tier's pool (comparable-only, enforced by construction).
+// Tier configuration logic (decisions 20 + 23): the /orc command's
+// brain. Host-neutral and fully testable — the plugin entry only
+// supplies the notice primitive and the file write. A pick is valid
+// only if the slug is in the tier's pool (comparable-only, enforced
+// by construction). Form-free since decision 23: the 2.4.5 TUI never
+// rendered the session forms the original /tier picker depended on.
 
 export interface TierConfig {
   active: string
@@ -32,6 +34,63 @@ export function parseTierArg(text: string): string | undefined {
 export type TierPickResult =
   | { ok: true; tier: string; slug: string; models: ModelsConfig }
   | { ok: false; reason: string }
+
+/** Resolve a user's model query against a tier's pool: an exact slug,
+ *  or a unique case-insensitive substring ("haiku" → the pool's Haiku
+ *  slug). Ambiguity and absence are reported, never guessed. */
+export function resolvePoolPick(models: ModelsConfig, tier: string, query: string): { ok: true; slug: string } | { ok: false; reason: string } {
+  const t = models.tiers[tier]
+  if (!t) return { ok: false, reason: `unknown tier: ${tier}` }
+  const q = query.trim().toLowerCase()
+  if (!q) return { ok: false, reason: "no model given" }
+  const exact = t.pool.find((s) => s.toLowerCase() === q)
+  if (exact) return { ok: true, slug: exact }
+  const hits = t.pool.filter((s) => s.toLowerCase().includes(q))
+  if (hits.length === 1) return { ok: true, slug: hits[0] }
+  if (hits.length === 0) return { ok: false, reason: `"${query}" is not in the ${tier} pool (pool: ${t.pool.join(", ")}). Only pool members can be activated — add it to the pool in config/models.json first.` }
+  return { ok: false, reason: `"${query}" matches more than one pool member: ${hits.join(", ")} — be more specific.` }
+}
+
+export type OrcArgs =
+  | { kind: "status" }
+  | { kind: "tier-show"; tier?: string }
+  | { kind: "tier-set"; tier: string; query: string }
+
+/** Parse /orc arguments (the text after the command name; a leading
+ *  "/orc" is tolerated since hosts differ on what they pass). */
+export function parseOrcArgs(text: string): OrcArgs {
+  const tokens = text
+    .toLowerCase()
+    .replace(/^\/?orc\b/, " ")
+    .split(/\s+/)
+    .filter(Boolean)
+  if (tokens.length === 0 || tokens[0] === "status") return { kind: "status" }
+  if (tokens[0] === "tier" || tokens[0] === "tiers") {
+    const tier = tokens.find((t) => TIER_NAMES.includes(t))
+    if (!tier) return { kind: "tier-show" }
+    const rest = tokens.slice(tokens.indexOf(tier) + 1)
+    if (rest.length === 0) return { kind: "tier-show", tier }
+    return { kind: "tier-set", tier, query: rest.join("-") }
+  }
+  const tier = tokens.find((t) => TIER_NAMES.includes(t))
+  if (tier) return { kind: "tier-show", tier }
+  return { kind: "status" }
+}
+
+export function formatTierDetail(models: ModelsConfig, tier: string): string {
+  const t = models.tiers[tier]
+  if (!t) return `${tier}: (not configured)`
+  return `${tier}:\n  active: ${t.active}\n  pool: ${t.pool.join(", ")}${t.fallbacks?.length ? `\n  fallbacks: ${t.fallbacks.join(", ")}` : ""}\nSet with: /orc tier ${tier} <model> (full slug or a unique part of one, e.g. "haiku")`
+}
+
+export const ORC_USAGE = [
+  "usage:",
+  "  /orc                              status (tiers, key source)",
+  "  /orc tier                         all tiers and pools",
+  "  /orc tier <tier>                  one tier in detail",
+  "  /orc tier <tier> <model>          set the tier's active model from its pool",
+  "Picks apply to NEW sessions (cache discipline) and write config/models.json.",
+].join("\n")
 
 export function applyTierPick(models: ModelsConfig, tier: string, slug: string): TierPickResult {
   const t = models.tiers[tier]

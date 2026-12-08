@@ -8,7 +8,7 @@
 #
 # The plugin itself stays in this clone; the installer writes a
 # one-line shim that re-exports it, so `git pull` in the clone is the
-# whole upgrade path and /tier picks keep writing to this clone's
+# whole upgrade path and /orc tier picks keep writing to this clone's
 # config/models.json.
 #
 # Re-running is safe: an identical shim is left untouched, and a
@@ -171,4 +171,4 @@ echo "Done. Verify any time with:  ./install.sh --check"
 echo "After launching opencode, check the central log:"
 echo "  ~/.local/share/budi-orc/budi-orc-$(date +%Y-%m).log"
 echo "Look for 'budi-orc loaded; jev=live (shadow mode)' and route lines."
-echo "Try /tier to see the model tiers and pools."
+echo "Try /orc in opencode for status and model tiers."
