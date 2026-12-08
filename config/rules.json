@@ -1,9 +1,94 @@
 {
   "comment": "Deterministic routing rules for budi-orc subtask 03. The lexicon and ceilings are config, changed deliberately, never learned automatically.",
-  "verbs": ["rename", "change", "remove", "delete", "add", "fix typo", "bump", "update", "move", "replace"],
-  "uncertaintyWords": ["maybe", "probably", "i think", "not sure", "perhaps", "might want"],
-  "architectureWords": ["refactor", "redesign", "rethink", "approach", "pattern", "extract", "introduce", "architecture", "restructure"],
-  "scopeWords": ["all", "everywhere", "across", "every"],
-  "sensitiveFilePatterns": ["package.json", "package-lock.json", "yarn.lock", "pnpm-lock.yaml", ".env", ".github/workflows", "auth", "security"],
-  "ceilings": { "maxDiffLines": 20, "maxRenameRefs": 5 }
+  "verbs": [
+    "rename",
+    "change",
+    "remove",
+    "delete",
+    "add",
+    "fix typo",
+    "bump",
+    "update",
+    "move",
+    "replace"
+  ],
+  "uncertaintyWords": [
+    "maybe",
+    "probably",
+    "i think",
+    "not sure",
+    "perhaps",
+    "might want"
+  ],
+  "architectureWords": [
+    "refactor",
+    "redesign",
+    "rethink",
+    "approach",
+    "pattern",
+    "extract",
+    "introduce",
+    "architecture",
+    "restructure"
+  ],
+  "scopeWords": [
+    "all",
+    "everywhere",
+    "across",
+    "every"
+  ],
+  "sensitiveFilePatterns": [
+    "package.json",
+    "package-lock.json",
+    "yarn.lock",
+    "pnpm-lock.yaml",
+    ".env",
+    ".github/workflows",
+    "auth",
+    "security"
+  ],
+  "ceilings": {
+    "maxDiffLines": 20,
+    "maxRenameRefs": 5
+  },
+  "continuity": {
+    "explicitNewTask": [
+      "new task",
+      "different thing",
+      "another thing",
+      "separate task"
+    ],
+    "explicitContinue": [
+      "same task",
+      "same thing",
+      "continue task",
+      "continue with task",
+      "continue the task"
+    ],
+    "bareApprovals": [
+      "yes",
+      "yeah",
+      "yep",
+      "ok",
+      "okay",
+      "sure",
+      "go ahead",
+      "do it",
+      "please do",
+      "ship it",
+      "approved",
+      "lgtm"
+    ],
+    "followUpVerbs": [
+      "also",
+      "tweak",
+      "undo",
+      "revert",
+      "retry",
+      "again",
+      "instead",
+      "adjust",
+      "polish"
+    ]
+  }
 }

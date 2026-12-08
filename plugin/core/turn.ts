@@ -47,7 +47,7 @@ export async function routeTurn(
 
   // --- Continuity (04), before routing ---
   let continuity: TurnResult["continuity"]
-  let contResult = session?.activeTask ? decideContinuity(session, ctx.text) : undefined
+  let contResult = session?.activeTask ? decideContinuity(session, ctx.text, deps.rules.continuity) : undefined
   if (contResult && contResult.outcome !== "jev" && contResult.outcome !== "ask") {
     continuity = {
       outcome: contResult.outcome as ContinuityOutcome,
