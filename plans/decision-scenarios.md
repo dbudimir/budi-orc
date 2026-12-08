@@ -168,3 +168,19 @@ are a product OF the task; S1's shape is a lookup ABOUT a task.
 "pull the logs from this session and summarize what decisions
 we made about the checkout payment flow" (verified strong
 offline: checkout, payment, flow).
+
+**Attempt 2 (Dec 8, 2026): FAILED, identically — Jev p=0.05
+again.** Two genuinely different prompts, same number. The
+pattern is the finding: S1's logs prompt scored 0.92 because
+its subject (budi-orc itself) was disjoint from the active
+brief; both S21 prompts were *about the brief's own subject*,
+and on the brief's own subject Jev clusters at confident
+continue. Strong word overlap and Jev new-task confidence are
+anticorrelated — a prompt that shares three content words with
+the brief is, to Jev, almost definitionally about the task.
+Lowering the 0.85 bar would not have fired either attempt (0.05
+clears no plausible bar). Open design question, recorded for
+the step-1 field review: is the strong tier in practice an
+evidence-logging tier (below-bar disagreements are logged —
+that path works) with real overturns living at the weak tier,
+or is a strong-overturn prompt shape still unfound?
