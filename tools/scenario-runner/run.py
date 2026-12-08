@@ -547,15 +547,20 @@ def main():
     RATCHET_EXPECT = ["workhorse", "frontier", "scout", "scout", "workhorse", "frontier"]
 
     def ratchet(sid, label):
+        # PROBE since decision 30 (the ratchet mechanism was rejected on
+        # the A/B profile-4 numbers): run the line, report the served
+        # tiers, and trip only if the full detour pattern ever appears —
+        # that would mean per-prompt switching came back and decision 30
+        # needs re-review. Probes do not count in the pass rate.
         dispatched = []
         for p in RATCHET_LINE:
             dispatched.append(h.prompt(sid, p) or "")
         served = [tier_of(s) for s in served_by_prompt(h, sid)]
         hits = [s == want for s, want in zip(served, RATCHET_EXPECT)]
         note_ok = "switch" in (dispatched[2] or "").lower() and "budi-orc" in (dispatched[2] or "")
-        ok = all(hits) and note_ok
-        report(f"{label} ratchet: follow-ups detour down, next task prompt switches back", ok,
-               [f"served tiers: {served}", f"expected tiers: {RATCHET_EXPECT}; detour note in prompt 3: {note_ok}"])
+        pattern_present = all(hits) and note_ok
+        report_probe(f"{label} ratchet-pattern tripwire (served tiers: {served})", pattern_present,
+                     [f"served tiers: {served}", f"rejected-design tiers: {RATCHET_EXPECT}; detour note in prompt 3: {note_ok}"])
 
     def s24(log, mark):
         ratchet(h.session(), "S24 (@planner escalation)")
@@ -579,9 +584,9 @@ def main():
         served = [tier_of(s) for s in served_by_prompt(h, sid)]
         hits = [s == want for s, want in zip(served, RATCHET_EXPECT)]
         note_ok = "switch" in (dispatched[2] or "").lower() and "budi-orc" in (dispatched[2] or "")
-        ok = all(hits) and note_ok
-        report("S25 (explicit pick) ratchet: follow-ups detour down, next task prompt switches back", ok,
-               [f"served tiers: {served}", f"expected tiers: {RATCHET_EXPECT}; detour note in prompt 3: {note_ok}"])
+        pattern_present = all(hits) and note_ok
+        report_probe(f"S25 (explicit pick) ratchet-pattern tripwire (served tiers: {served})", pattern_present,
+                     [f"served tiers: {served}", f"rejected-design tiers: {RATCHET_EXPECT}; detour note in prompt 3: {note_ok}"])
     run("S25", s25)
 
     # --- S19: capture-unavailable honesty (separate install) ---
