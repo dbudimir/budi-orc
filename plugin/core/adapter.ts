@@ -43,7 +43,10 @@ export interface HostAdapter {
   /** Display a notice in the session transcript (a synthetic
    *  message). This is the only reliable visible channel a plugin
    *  command has: command return values are discarded (204, no
-   *  transcript entry) and forms may not render (above). */
+   *  transcript entry) and forms may not render (above). Notices
+   *  are queued, not wake-ups: they surface as their own transcript
+   *  entry at the session's next wake, so the model treats them as
+   *  background instead of answering them like prompts. */
   showNotice(sessionID: string, text: string): Promise<void>
   /** Switch a session's model (provider slug, e.g. openrouter-style id). */
   switchModel(sessionID: string, providerID: string, modelID: string): Promise<void>
