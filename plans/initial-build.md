@@ -171,7 +171,7 @@ one key; it never enters this repo.
 | 09 | [Visual capture](initial-build/09-visual-capture.md) | 00, 03 | Done (Dec 7, 2026) | Sample UI change yields captures in its report |
 | 10 | [Loop guard](initial-build/10-loop-guard.md) | 03 | Done (Dec 7, 2026) | Non-converging loop trips the cap and asks |
 | 11 | [Cache discipline validation](initial-build/11-cache-discipline.md) | 00 | Done (Dec 7, 2026) | Locked vs. changed catalog cache tokens, measured |
-| 12 | [Configure OpenRouter](initial-build/12-configure-openrouter.md) | 02 | Done* (Dec 7, 2026) | Checklist verified by inspection; cost line in a real report |
+| 12 | [Configure OpenRouter](initial-build/12-configure-openrouter.md) | 02 | Done (Dec 7, 2026) | Checklist verified by inspection; cost line in a real report |
 | 13 | [End-to-end](initial-build/13-end-to-end.md) | all | Not started | The dark-mode worked example, run for real |
 | 14 | [Shadow review automation](initial-build/14-shadow-review-automation.md) | 05, 13 | Not started | Agent-run review: seeded log → correct clusters + a proposal with passing fixtures |
 

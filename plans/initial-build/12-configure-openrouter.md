@@ -9,7 +9,7 @@ in the root PLAN.md, "Configure, don't build.")
 - [x] **Fallback models.** Each agent's request carries a fallback model
   list in config, so OpenRouter retries a fallback when the primary is
   unavailable. One config field per agent.
-- [ ] **Monthly spend cap.** The OpenRouter API key's spend limit is set
+- [x] **Monthly spend cap.** The OpenRouter API key's spend limit is set
   to the $200/month budget. Monthly cap only, **no daily cap** (decided
   Dec 6, 2026); credits roll over (up to a year), so an unspent month
   isn't lost.
@@ -58,3 +58,11 @@ a completed task's report demonstrably contains its token + cost line.
   nothing is blocked meanwhile. (Parked by the user Dec 7: "cross this
   bridge when we get to it" — this is the bridge; it is a two-minute
   dashboard edit whenever he chooses.)
+
+- **Monthly cap RESOLVED (Dec 7, 2026, later that evening):** the user
+  set the reset in the OpenRouter dashboard; verified live via the API
+  minutes later — `reset_interval: "monthly"`, `resets_at:
+  2027-01-01`, limit $200, spent $0.18, remaining $199.82. The key now
+  matches the Dec 6 decision exactly: a $200/month guardrail that
+  re-arms itself; the same key works indefinitely. Subtask 12 is fully
+  Done, asterisk closed.
