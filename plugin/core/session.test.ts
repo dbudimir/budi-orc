@@ -70,3 +70,16 @@ describe("04 signals", () => {
     expect(s.catalogHash).toBe("h1")
   })
 })
+
+describe("continuity phrases are config-tunable (14)", () => {
+  test("a phrase added to config takes effect without code changes", () => {
+    const tuned = {
+      explicitNewTask: ["new task", "different thing", "another thing", "separate task", "scrap that"],
+      explicitContinue: ["same task", "same thing", "continue task", "continue with task", "continue the task"],
+      bareApprovals: ["yes"],
+      followUpVerbs: ["also"],
+    }
+    expect(decideContinuity(base, "scrap that, start over", tuned).outcome).toBe("new-task")
+    expect(decideContinuity(base, "scrap that, start over").outcome).not.toBe("new-task") // default config: not a signal
+  })
+})

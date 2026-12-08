@@ -51,23 +51,39 @@ export function namedFiles(text: string): string[] {
   return text.match(/[\w./-]+\.[a-z]{1,5}\b/g) ?? []
 }
 
-const FOLLOW_UP_VERBS = /\b(also|tweak|undo|revert|retry|again|instead|adjust|polish)\b/i
 const ACTION_VERBS = /\b(spec|build|create|write|design|implement|add|make|develop|plan)\b/i
-const BARE_APPROVAL = /^(yes|yeah|yep|ok|okay|sure|go ahead|do it|please do|ship it|approved|lgtm)[.! ]*$/i
 
-export function decideContinuity(state: SessionState, text: string): ContinuityResult {
+// Continuity phrases are CONFIG (config/rules.json -> continuity), so
+// the shadow-review automation (14) can tune them like every other
+// rule. These defaults mirror rules.json and apply only when no config
+// is supplied.
+import type { ContinuityConfig } from "./types"
+
+export const DEFAULT_CONTINUITY: ContinuityConfig = {
+  explicitNewTask: ["new task", "different thing", "another thing", "separate task"],
+  explicitContinue: ["same task", "same thing", "continue task", "continue with task", "continue the task"],
+  bareApprovals: ["yes", "yeah", "yep", "ok", "okay", "sure", "go ahead", "do it", "please do", "ship it", "approved", "lgtm"],
+  followUpVerbs: ["also", "tweak", "undo", "revert", "retry", "again", "instead", "adjust", "polish"],
+}
+
+const esc = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")
+const startsWithAny = (phrases: string[]) => new RegExp(`^(${phrases.map(esc).join("|")})\\b`, "i")
+const wholePromptAny = (phrases: string[]) => new RegExp(`^(${phrases.map(esc).join("|")})[.! ]*$`, "i")
+const containsAnyWord = (words: string[]) => new RegExp(`\\b(${words.map(esc).join("|")})\\b`, "i")
+
+export function decideContinuity(state: SessionState, text: string, cfg: ContinuityConfig = DEFAULT_CONTINUITY): ContinuityResult {
   const task = state.activeTask
   if (!task) return { outcome: "new-task", signal: "no active task" }
   const t = text.trim()
 
   // 1. Explicit user signals win, always.
-  if (/^(new task|different thing|another thing|separate task)\b/i.test(t))
+  if (startsWithAny(cfg.explicitNewTask).test(t))
     return { outcome: "new-task", signal: "explicit: user said new task" }
-  if (/^(same task|same thing|continue( with| the)? task)\b/i.test(t))
+  if (startsWithAny(cfg.explicitContinue).test(t))
     return { outcome: "continue-same-phase", signal: "explicit: user said same task" }
 
   // 2a. Bare approvals continue (esp. answers to an agent question).
-  if (BARE_APPROVAL.test(t))
+  if (wholePromptAny(cfg.bareApprovals).test(t))
     return { outcome: "continue-same-phase", signal: "bare approval" }
 
   const briefWords = new Set(contentWords(task.brief))
@@ -85,11 +101,11 @@ export function decideContinuity(state: SessionState, text: string): ContinuityR
     return { outcome: "continue-same-phase", signal: `references active task (${overlap.join(", ")})` }
 
   // 2c. Every named file is in play + a follow-up verb → continue.
-  if (files.length > 0 && filesOutside.length === 0 && FOLLOW_UP_VERBS.test(t))
+  if (files.length > 0 && filesOutside.length === 0 && containsAnyWord(cfg.followUpVerbs).test(t))
     return { outcome: "continue-same-phase", signal: "follow-up verb, files in play" }
 
   // 2d. Follow-up verb with no new target at all → continue.
-  if (FOLLOW_UP_VERBS.test(t) && files.length === 0 && !hasNewGoal)
+  if (containsAnyWord(cfg.followUpVerbs).test(t) && files.length === 0 && !hasNewGoal)
     return { outcome: "continue-same-phase", signal: "follow-up verb, no new target" }
 
   // 2e. Speaks to an open loop → continue.

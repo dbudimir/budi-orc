@@ -48,7 +48,15 @@ export type Decision =
       reason: string
     }
 
+export interface ContinuityConfig {
+  explicitNewTask: string[]
+  explicitContinue: string[]
+  bareApprovals: string[]
+  followUpVerbs: string[]
+}
+
 export interface RulesConfig {
+  continuity?: ContinuityConfig
   verbs: string[]
   uncertaintyWords: string[]
   architectureWords: string[]
