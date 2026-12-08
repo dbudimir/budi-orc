@@ -108,3 +108,56 @@ describe("field fixes: approvals and status questions (Dec 7, 2026)", () => {
     expect(r.signal).not.toBe("status question about the active task")
   })
 })
+
+describe("field fixes (Dec 8, 2026): brief-vocabulary glue", () => {
+  const voiceTask: SessionState = {
+    activeTask: {
+      id: "t-voice",
+      brief: "new task.. can we scope out what would be required to give users the option to select multiple voices in the app menu? I'd like to suppoer 3 to 5 voices",
+      status: "in-progress",
+      phase: "frontier",
+      agent: "planner",
+      model: "anthropic/claude-opus-5.5",
+    },
+    catalogHash: "hash-xyz",
+    filesInPlay: [],
+    openLoops: [],
+  }
+
+  test("the logs prompt is not glued by the shared word 'what'", () => {
+    const r = decideContinuity(voiceTask, "can you pull the logs from this session espacially as related to budi-orc so we can see what decisions we made")
+    expect(r.outcome).toBe("jev") // no rule decides; Jev's new-task verdict applies downstream
+  })
+
+  test("'we have clearly moved to a new task' is not glued by the word 'task'", () => {
+    const r = decideContinuity(voiceTask, "copy these files to my desktop... im curious why we stayed with opus when we have clearly moved to a new task")
+    expect(r.outcome).toBe("jev")
+  })
+
+  test("approving the plan advances the phase (planner task)", () => {
+    const r = decideContinuity(voiceTask, "lets go with your reccomendatoins and stick with US voices")
+    expect(r.outcome).toBe("continue-next-phase")
+  })
+
+  test("a bare approval on a planner task also advances the phase", () => {
+    expect(decideContinuity(voiceTask, "go ahead").outcome).toBe("continue-next-phase")
+  })
+
+  test("a bare approval on an executor task stays same-phase", () => {
+    expect(decideContinuity(base, "go ahead").outcome).toBe("continue-same-phase")
+  })
+
+  test("single-word reference is marked weak; two-word reference is strong", () => {
+    const footer: SessionState = {
+      activeTask: { id: "t-f", brief: "make the site footer taller and spread out the icons", status: "in-progress", phase: "workhorse", agent: "executor", model: "m" },
+      filesInPlay: [],
+      openLoops: [],
+    }
+    const weak = decideContinuity(footer, "where can i find the footer concepts in our app")
+    expect(weak.outcome).toBe("continue-same-phase")
+    expect(weak.weak).toBe(true)
+    const strong = decideContinuity(footer, "make the footer taller please")
+    expect(strong.outcome).toBe("continue-same-phase")
+    expect(strong.weak).toBeUndefined()
+  })
+})

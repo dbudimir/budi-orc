@@ -53,6 +53,9 @@ export interface ContinuityConfig {
   explicitContinue: string[]
   bareApprovals: string[]
   followUpVerbs: string[]
+  /** Prompt-start phrases that approve a plan and advance the task
+   *  to its next phase (planner → executor). Planner tasks only. */
+  phaseAdvance?: string[]
 }
 
 export interface RulesConfig {

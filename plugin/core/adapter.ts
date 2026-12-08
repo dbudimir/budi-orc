@@ -58,6 +58,10 @@ export interface HostAdapter {
   restrictTools(sessionID: string, allowed: string[] | null): void
   /** Subscribe to per-turn usage reports (incl. cache tokens). */
   onUsage(handler: (u: UsageReport) => void): void
+  /** Optional: fires once per completed model turn (the step that
+   *  ends the turn, not tool-call steps). Used to run the visual
+   *  capture for tasks that decided "capture" (decision 25). */
+  onTurnEnd?: (handler: (sessionID: string) => void) => void
   /** Subscribe to session lifecycle events. */
   onSessionEvent(handler: (kind: SessionEventKind, sessionID: string) => void): void
 }

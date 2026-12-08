@@ -11,10 +11,12 @@
 // completed task.
 
 import { Plugin } from "@opencode/plugin"
-import { mkdirSync, writeFileSync } from "node:fs"
+import { existsSync, mkdirSync, writeFileSync } from "node:fs"
+import { spawn } from "node:child_process"
+import { fileURLToPath } from "node:url"
 import { join } from "node:path"
 import { routeTurn } from "./core/turn"
-import { beginTask, type SessionState } from "./core/session"
+import { advancePhase, beginTask, type SessionState } from "./core/session"
 import { OpenRouterJevClient, topProbability } from "./core/jev"
 import { catalogFor, catalogHash, chooseBundle } from "./core/pruning"
 import { buildTaskReport, CostLedger, formatCostLine } from "./core/report"
@@ -53,6 +55,80 @@ export default Plugin.define({
       ledger.add(u)
       log(formatCostLine(u))
     })
+
+    // --- Visual capture actuator (decision 25) ---
+    // Until now "capture" was a decision without an actuator: the
+    // plugin decided and announced it, recorded it on the task, and
+    // nothing ever ran the sidecar (field report, Dec 8 2026:
+    // "screenshots were promised but never taken"). Now: the
+    // sidecar's presence is probed at load; a task whose visual
+    // decision is "capture" arms a pending capture, and at turn end
+    // the sidecar runs against the task's URL. When the sidecar is
+    // not installed, capture decisions degrade to skip WITH the
+    // reason announced — no empty promises.
+    const captureScript = fileURLToPath(new URL("tools/capture/capture.mjs", root))
+    const captureAvailable =
+      existsSync(captureScript) &&
+      existsSync(fileURLToPath(new URL("tools/capture/node_modules/playwright-core/package.json", root)))
+    const pendingCapture = new Map<string, { url: string; taskId: string }>()
+    const urlOf = (text: string) => text.match(/https?:\/\/[^\s"')\]]+/)?.[0]
+    const armCapture = (sessionID: string, st: SessionState | undefined, promptText: string) => {
+      const t = st?.activeTask
+      if (!t || t.visual !== "capture") return
+      const url = urlOf(t.brief) ?? urlOf(promptText)
+      if (!url) {
+        log(`capture armed for ${t.id} but no URL is known for the task — cannot capture`)
+        return
+      }
+      pendingCapture.set(sessionID, { url, taskId: t.id })
+    }
+    adapter.onTurnEnd?.((sessionID) => {
+      const pending = pendingCapture.get(sessionID)
+      if (!pending) return
+      pendingCapture.delete(sessionID)
+      const outDir = join(dataDir(), "captures", pending.taskId)
+      log(`capture running for ${pending.taskId}: ${pending.url} → ${outDir}`)
+      try {
+        const child = spawn("node", [captureScript, pending.url, outDir], { stdio: ["ignore", "pipe", "pipe"] })
+        let err = ""
+        child.stderr?.on("data", (d) => (err += String(d)))
+        child.on("error", (e) => log(`capture failed for ${pending.taskId}: ${String(e).slice(0, 140)}`))
+        child.on("close", (code) => {
+          if (code === 0) log(`capture saved for ${pending.taskId}: ${join(outDir, "capture.png")}`)
+          else log(`capture failed for ${pending.taskId} (exit ${code}): ${err.trim().split("\n").slice(-2).join(" ").slice(0, 200)}`)
+        })
+      } catch (e) {
+        log(`capture failed for ${pending.taskId}: ${String(e).slice(0, 140)}`)
+      }
+    })
+
+    // --- Task reports (13 + decision 25): refreshed live each turn
+    // for the active task, finalized when the task closes. Before
+    // this, an open task had no report at all. ---
+    const writeReport = (sessionID: string, st: SessionState, status: string) => {
+      const t = st.activeTask
+      if (!t) return
+      try {
+        const dir = join(dataDir(), "reports")
+        mkdirSync(dir, { recursive: true })
+        writeFileSync(
+          join(dir, `${t.id}.md`),
+          buildTaskReport({
+            brief: t.brief,
+            route: t.agent,
+            tier: t.phase,
+            model: t.model,
+            catalogHash: st.catalogHash,
+            visual: t.visual,
+            costLine: ledger.totalLine(sessionID, t.model) ?? "no usage recorded",
+            status,
+          }),
+        )
+        if (status === "closed") log(`task report written for ${t.id}`)
+      } catch (e) {
+        log(`task report failed: ${String(e).slice(0, 120)}`)
+      }
+    }
     const resolved = resolveOpenRouterKey()
     const jev = resolved ? new OpenRouterJevClient(resolved.key) : undefined
     // Decision 24: asks default to "announce" (proceed on the
@@ -60,7 +136,7 @@ export default Plugin.define({
     // host's form UI never renders — a blocking ask is a 60s hang.
     // "form" restores blocking asks for hosts that render them.
     const askMode = rules.askMode ?? "announce"
-    log(`budi-orc loaded; jev=${jev ? `live (shadow mode, key from ${resolved!.source})` : "not configured (no key in env or OpenCode's credential store)"}; askMode=${askMode}; sessions restored: ${sessions.size}; capabilities ${JSON.stringify(adapter.capabilities)}`)
+    log(`budi-orc loaded; jev=${jev ? `live (shadow mode, key from ${resolved!.source})` : "not configured (no key in env or OpenCode's credential store)"}; askMode=${askMode}; capture=${captureAvailable ? "available" : "not installed"}; sessions restored: ${sessions.size}; capabilities ${JSON.stringify(adapter.capabilities)}`)
 
     // /orc command (decision 23, superseding the /tier forms of
     // decision 20): form-free. The 2.4.5 TUI never rendered the
@@ -164,37 +240,27 @@ export default Plugin.define({
         log(`continuity ${result.continuity.outcome} via ${result.continuity.via} (${result.continuity.signal})`)
       }
       if (result.shadowAgreement === false) log(`shadow: jev disagreed with the rule route (rule won)`)
-      if (result.jevCostUsd) log(`jev cost $${result.jevCostUsd}`)
+      // (No separate "jev cost" line: turn.ts already logs the cost
+      // inside the jev answers line — the duplicate made session
+      // totals look doubled in the field log, Dec 8 2026.)
 
-      const continuing = result.continuity?.outcome.startsWith("continue")
-      if (continuing && session?.activeTask) {
+      const outcome = result.continuity?.outcome
+      if (outcome === "continue-same-phase" && session?.activeTask) {
         log(`continuing: ${session.activeTask.agent} · ${session.activeTask.model} · catalog locked (${session.catalogHash})`)
+        armCapture(p.sessionID, session, p.text)
+        writeReport(p.sessionID, session, "in progress")
         persist()
         return { text: notedText() }
       }
 
-      // A new task closes the previous one: write its report (13).
-      if (session?.activeTask) {
-        try {
-          const dir = join(dataDir(), "reports")
-          mkdirSync(dir, { recursive: true })
-          writeFileSync(
-            join(dir, `${session.activeTask.id}.md`),
-            buildTaskReport({
-              brief: session.activeTask.brief,
-              route: session.activeTask.agent,
-              tier: session.activeTask.phase,
-              model: session.activeTask.model,
-              catalogHash: session.catalogHash,
-              visual: session.activeTask.visual,
-              costLine: ledger.totalLine(p.sessionID, session.activeTask.model) ?? "no usage recorded",
-            }),
-          )
-          log(`task report written for ${session.activeTask.id}`)
-        } catch (e) {
-          log(`task report failed: ${String(e).slice(0, 120)}`)
-        }
-      }
+      // Next phase (decision 25): same task, new phase — the
+      // dispatch below re-pins the successor's model and catalog,
+      // but the task is NOT closed and no new task begins.
+      const advancing = outcome === "continue-next-phase" && !!session?.activeTask
+      if (advancing) log(`phase advance: ${session!.activeTask!.agent} → ${result.finalRoute} (task ${session!.activeTask!.id} continues)`)
+
+      // A new task closes the previous one: write its final report.
+      if (session?.activeTask && !advancing) writeReport(p.sessionID, session, "closed")
 
       // New task: visual decision (09) — ask before capturing.
       const vd = decideVisual({
@@ -236,6 +302,15 @@ export default Plugin.define({
         log(`visual ${visual} (user asked)`)
       }
 
+      // Honesty gate (decision 25): never announce or record a
+      // capture the install cannot perform.
+      if (visual === "capture" && !captureAvailable) {
+        visual = "skip"
+        log("visual capture unavailable in this install — degraded to skip (remedy: ./install.sh --with-capture)")
+        for (let i = notes.length - 1; i >= 0; i--) if (notes[i].startsWith("I'll capture")) notes.splice(i, 1)
+        notes.push(`Capture isn't set up in this install (./install.sh --with-capture) — skipped it.`)
+      }
+
       if (visual) log(`visual decision: ${visual}`)
       // Apply the routed tier pin and lock the phase's bundle (06).
       const tier = ROUTE_TIER[result.finalRoute]
@@ -254,15 +329,28 @@ export default Plugin.define({
         })
         log(`bundle ${bundleChoice.bundle} via ${bundleChoice.via} (${bundleChoice.reason})`)
         adapter.restrictTools(p.sessionID, catalogFor(bundleChoice.bundle))
-        const next = beginTask(session ?? { filesInPlay: [], openLoops: [] }, p.text, tier, result.finalRoute, slug, catalogHash(bundleChoice.bundle))
+        const next = advancing
+          ? advancePhase(session!, tier, result.finalRoute, slug, catalogHash(bundleChoice.bundle))
+          : beginTask(session ?? { filesInPlay: [], openLoops: [] }, p.text, tier, result.finalRoute, slug, catalogHash(bundleChoice.bundle))
         if (next.activeTask && visual) next.activeTask.visual = visual
         sessions.set(p.sessionID, next)
+        armCapture(p.sessionID, next, p.text)
+        writeReport(p.sessionID, next, "in progress")
+      } else if (advancing) {
+        // Successor routes always carry a tier pin; reaching here
+        // would mean the successor map changed — degrade to a plain
+        // continuation rather than losing the task.
+        log(`phase advance degraded: route ${result.finalRoute} has no tier pin — continuing on ${session!.activeTask!.agent}`)
+        armCapture(p.sessionID, session, p.text)
+        writeReport(p.sessionID, session, "in progress")
       } else {
         log(`route ${result.finalRoute} — no tier pin (explicit or user-selected); dispatching as-is`)
         if (result.decision.kind !== "explicit") {
           const next = beginTask(session ?? { filesInPlay: [], openLoops: [] }, p.text, "user", result.finalRoute, "user-selected", "catalog:user")
           if (next.activeTask && visual) next.activeTask.visual = visual
           sessions.set(p.sessionID, next)
+          armCapture(p.sessionID, next, p.text)
+          writeReport(p.sessionID, next, "in progress")
         }
       }
       persist()

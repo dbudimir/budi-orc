@@ -29,10 +29,14 @@ export function buildTaskReport(input: {
   visual?: string
   costLine: string
   shadowNote?: string
+  /** "in progress" for the live report refreshed each turn
+   *  (decision 25); "closed" when the task ends. */
+  status?: string
 }): string {
   const lines = [
     `# Task report`,
     ``,
+    ...(input.status ? [`- **Status:** ${input.status}`, ``] : []),
     `- **Task:** ${input.brief}`,
     `- **Route:** ${input.route} → tier ${input.tier} → ${input.model}`,
     `- **Tool catalog:** ${input.catalogHash ?? "unrestricted"}`,

@@ -15,6 +15,7 @@ const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms))
 
 export function createOpenCodeAdapter(ctx: Ctx, log: (m: string) => void): HostAdapter {
   const allowedTools = new Map<string, string[] | null>()
+  const turnEndHandlers: ((sessionID: string) => void)[] = []
 
   return {
     capabilities: {
@@ -102,6 +103,16 @@ export function createOpenCodeAdapter(ctx: Ctx, log: (m: string) => void): HostA
       void (async () => {
         const stream = await ctx.event.subscribe({ types: ["session.step.ended"] })
         for await (const event of stream as AsyncIterable<any>) {
+          // A step ending with finish "stop" ends the model turn —
+          // fire turn-end handlers (visual capture) for it. Tool-call
+          // steps end with other finish values and are not turn ends.
+          // (Probed on the pinned build, Dec 8 2026: no session.idle
+          // event arrives on this stream; finish:"stop" does.)
+          if (event?.data?.finish === "stop" && event?.data?.sessionID) {
+            for (const h of turnEndHandlers) {
+              try { h(event.data.sessionID) } catch { /* a capture hook must never break usage */ }
+            }
+          }
           const u = event?.data?.usage ?? event?.data?.tokens
           if (!u) continue
           handler({
@@ -114,6 +125,10 @@ export function createOpenCodeAdapter(ctx: Ctx, log: (m: string) => void): HostA
           })
         }
       })()
+    },
+
+    onTurnEnd(handler) {
+      turnEndHandlers.push(handler)
     },
 
     onSessionEvent(handler) {

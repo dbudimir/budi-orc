@@ -35,12 +35,30 @@ export interface ContinuityResult {
   signal: string
   /** When outcome is "ask": the state-dependent suggestion. */
   suggestion?: "continue" | "new-task"
+  /** A continue decided on a SINGLE shared content word (and no
+   *  file-word match) is weak: turn.ts lets a confident Jev
+   *  new-task verdict (≥ 0.7) overturn it. Briefs are full
+   *  sentences; one shared word can be coincidence. */
+  weak?: boolean
 }
 
 const STOPWORDS = new Set([
   "the", "a", "an", "to", "of", "in", "on", "for", "and", "or", "with",
   "that", "this", "it", "is", "are", "be", "page", "app", "thing",
   "stuff", "feature", "function", "code", "file", "make", "add",
+  // Function words and generic verbs (field fix, Dec 8 2026): a task
+  // brief is a full sentence, so its ordinary English — "what",
+  // "task", "would", "like", "give", "users" — must never count as
+  // a reference to the task. A session stayed glued to a planning
+  // task for two prompts on the strength of the shared word "what".
+  "what", "would", "like", "from", "made", "task", "want", "need",
+  "could", "should", "have", "just", "some", "more", "does", "there",
+  "when", "where", "which", "your", "users", "user", "then", "than",
+  "them", "they", "been", "were", "will", "about", "into", "over",
+  "after", "before", "because", "while", "very", "really", "much",
+  "many", "each", "other", "same", "give", "given", "lets", "going",
+  "one", "all", "any", "now", "see", "way", "work", "well", "back",
+  "also", "even", "still", "much", "such", "only", "over", "per",
 ])
 
 export function contentWords(text: string): string[] {
@@ -66,6 +84,7 @@ export const DEFAULT_CONTINUITY: ContinuityConfig = {
   explicitContinue: ["same task", "same thing", "continue task", "continue with task", "continue the task"],
   bareApprovals: ["yes", "yeah", "yep", "ok", "okay", "sure", "go ahead", "do it", "please do", "ship it", "approved", "lgtm"],
   followUpVerbs: ["also", "tweak", "undo", "revert", "retry", "again", "instead", "adjust", "polish"],
+  phaseAdvance: ["go with", "lets go with", "let's go with", "proceed with", "proceed", "implement it", "build it"],
 }
 
 const esc = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")
@@ -108,9 +127,19 @@ export function decideContinuity(state: SessionState, text: string, cfg: Continu
   if (startsWithAny(cfg.explicitContinue).test(t))
     return { outcome: "continue-same-phase", signal: "explicit: user said same task" }
 
+  // 1b. Plan approval advances the phase (decision 25): on a
+  // PLANNER task, an approval — a phase-advance phrase ("lets go
+  // with your recommendations", "proceed") or a bare approval —
+  // means "build the plan", not "keep planning". Before this, the
+  // outcome existed only as a Jev option and even then changed
+  // nothing: implementation ran on the frontier planner model.
+  const isApproval = wholePromptAny(cfg.bareApprovals).test(t) || isBareApproval(t, cfg.bareApprovals)
+  if (task.agent === "planner" && (isApproval || (cfg.phaseAdvance?.length && startsWithAny(cfg.phaseAdvance).test(t))))
+    return { outcome: "continue-next-phase", signal: "plan approved → next phase" }
+
   // 2a. Bare approvals continue (esp. answers to an agent question),
   // including natural combinations of approval phrases.
-  if (wholePromptAny(cfg.bareApprovals).test(t) || isBareApproval(t, cfg.bareApprovals))
+  if (isApproval)
     return { outcome: "continue-same-phase", signal: "bare approval" }
 
   // 2a-ii. Status questions about the active task continue.
@@ -126,10 +155,25 @@ export function decideContinuity(state: SessionState, text: string, cfg: Continu
   const hasNewGoal =
     ACTION_VERBS.test(t) && novelWords.length >= 2 && overlap.length === 0 && filesOutside.length === files.length
 
+  // Match strength (field fix, Dec 8 2026): the catastrophic glue
+  // cases ("what", "task") are stopwords now and never reach here.
+  // What remains: a SINGLE shared content word is marked weak —
+  // the continue stands unless Jev confidently says new-task
+  // (turn.ts applies the veto). ≥2 shared words, or a shared word
+  // naming a file in play, is a strong reference.
+  const fileWords = new Set(
+    [...state.filesInPlay, ...namedFiles(task.brief)].flatMap((f) => contentWords(f.replace(/\.[a-z0-9]+$/i, ""))),
+  )
+  const weakReference = overlap.length === 1 && !fileWords.has(overlap[0])
+
   // 2b. References the active task's output, no new goal → continue.
   // (Also covers the reported-task case: a linked follow-up reopens it.)
   if (overlap.length > 0 && !hasNewGoal)
-    return { outcome: "continue-same-phase", signal: `references active task (${overlap.join(", ")})` }
+    return {
+      outcome: "continue-same-phase",
+      signal: `references active task (${overlap.join(", ")})`,
+      ...(weakReference ? { weak: true } : {}),
+    }
 
   // 2c. Every named file is in play + a follow-up verb → continue.
   if (files.length > 0 && filesOutside.length === 0 && containsAnyWord(cfg.followUpVerbs).test(t))
@@ -169,5 +213,19 @@ export function beginTask(state: SessionState, brief: string, phase: string, age
     activeTask: { id: `task-${Date.now()}`, brief, status: "in-progress", phase, agent, model },
     catalogHash,
     filesInPlay: [...new Set([...state.filesInPlay, ...namedFiles(brief)])],
+  }
+}
+
+/** Advance the SAME task to its next phase (decision 25): identity,
+ *  brief and status are preserved; agent, model, phase and the
+ *  locked catalog move to the new phase's. A phase boundary is a
+ *  clean boundary, so the catalog change does not break cache
+ *  discipline. */
+export function advancePhase(state: SessionState, phase: string, agent: string, model: string, catalogHash: string): SessionState {
+  if (!state.activeTask) return state
+  return {
+    ...state,
+    activeTask: { ...state.activeTask, phase, agent, model },
+    catalogHash,
   }
 }
