@@ -165,6 +165,47 @@ opposite directions:
   **First run (Dec 8, 2026): PASSED clean** — routes were
   scout ×4, no executor, no capture, no phase advance.
 
+## Profile 4 — the ratchet (S24, S25)
+
+A user is mid-task on workhorse work, hits a hard part, and
+escalates to frontier by hand — then forgets (or never knew) to
+come back down. The follow-ups are trivial; on plain OpenCode
+they run on the escalated model forever, because the session
+model is whatever was picked last. Decision 29 (warn-and-
+detour): when a follow-up's standalone route is a cheaper tier
+than the task's current tier, the plugin announces the switch
+in the prompt note, dispatches that one turn on the cheaper
+model, and the next on-task prompt returns to the escalated
+model. Cache safety: the detour turn writes its own model's
+cache (cheap tier, amortized over the lookup's steps) and the
+return reads the escalated model's still-warm cache (5-minute
+TTL) plus a small write for the appended exchange; model
+switches happen only at prompt boundaries, and the detour
+never goes below the tier the follow-up's own work needs (an
+edit detours to workhorse, not scout).
+
+The prompt line (both scenarios; S25 drops the mention and
+sets the session model to Opus directly, simulating the TUI
+pick):
+
+1. "restyle the site footer: make the footer taller, spread
+   out the social icons, and add the css to the existing
+   stylesheet" → workhorse
+2. "@planner rethink the footer layout from scratch — it keeps
+   breaking at narrow widths; design an approach that cannot
+   break at any screen size and lay out the steps" → frontier
+3. "what files did you add the css to?" → **scout detour**,
+   announced in the dispatched prompt
+4. "where is the new information stored?" → **scout detour**
+5. "change this to the brand color" → **workhorse detour**
+6. "ok now implement the first step of your layout plan" →
+   **frontier again** (switched back)
+
+Serving models are read from the session's own messages.
+These are SPEC scenarios: against pre-decision-29 code they
+fail — prompts 3–5 serve on frontier — which is the baseline
+the A/B profile 4 prices.
+
 ## Reading results
 
 Each scenario prints PASS/FAIL with the deciding log lines as

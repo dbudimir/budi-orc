@@ -143,6 +143,19 @@ def jev_newtask_p(log_slice):
     return best
 
 
+def serving_model(h, sid):
+    """The model that served the session's latest assistant step,
+    from the message list (V2 messages carry model at top level)."""
+    _, r = h.call("GET", f"/api/session/{sid}/message")
+    for m in reversed(r.get("data", [])):
+        if m.get("cost") is not None:
+            mid = m.get("model")
+            if isinstance(mid, dict):
+                return mid.get("id")
+            return mid
+    return None
+
+
 def continuity_lines(log_slice):
     return [l.split("] ", 1)[1] for l in log_slice.splitlines() if "continuity " in l]
 
@@ -471,6 +484,65 @@ def main():
         report(f"S23 researcher profile: questions stay lookups (routes: {routes})", ok,
                [f"routes: {routes}", f"scout: {scout_count}/4; executor fired: {'executor' in routes}"])
     run("S23", s23)
+
+    # --- Profile 4: the ratchet (S24 @mention path, S25 explicit pick) ---
+    # SPEC scenarios for decision 29 (warn-and-detour): they FAIL
+    # against pre-decision-29 code, where every follow-up stays on
+    # the escalated model. The story: workhorse CSS work, a manual
+    # escalation to frontier, then trivial follow-ups that should
+    # be dispatched on a cheaper model for that turn — announced
+    # in the prompt — with the next on-task prompt back on the
+    # escalated model. Serving models are read from the session's
+    # own messages, not inferred from routes.
+    RATCHET_LINE = [
+        "restyle the site footer: make it taller, spread out the social icons, and add the css to the existing stylesheet",
+        "@planner rethink the footer layout from scratch — it keeps breaking at narrow widths; design an approach that cannot break at any screen size and lay out the steps",
+        "what files did you add the css to?",
+        "where is the new information stored?",
+        "change this to the brand color",
+        "ok now implement the first step of your layout plan",
+    ]
+    # Expected serving model per prompt (decision 29 behavior):
+    # workhorse, frontier (escalation), scout detour, scout
+    # detour, workhorse detour (an edit), frontier (switched back).
+    RATCHET_EXPECT = ["sonnet", "opus", "haiku", "haiku", "sonnet", "opus"]
+
+    def ratchet(sid, label):
+        served = []
+        dispatched = []
+        for p in RATCHET_LINE:
+            dispatched.append(h.prompt(sid, p) or "")
+            served.append(serving_model(h, sid) or "?")
+        hits = [any(x in (s or "") for x in [want]) for s, want in zip(served, RATCHET_EXPECT)]
+        note_ok = "switch" in (dispatched[2] or "").lower() and "budi-orc" in (dispatched[2] or "")
+        ok = all(hits) and note_ok
+        report(f"{label} ratchet: follow-ups detour down, next task prompt switches back", ok,
+               [f"served: {served}", f"expected tiers: {RATCHET_EXPECT}; detour note in prompt 3: {note_ok}"])
+
+    def s24(log, mark):
+        ratchet(h.session(), "S24 (@planner escalation)")
+    run("S24", s24)
+
+    def s25(log, mark):
+        sid = h.session()
+        # Simulate the user's explicit model pick in OpenCode:
+        # prompt 1 on the default, then switch the session model
+        # to Opus directly (the TUI pick) before prompt 2 — which
+        # is the RATCHET_LINE escalation text WITHOUT the mention.
+        h.prompt(sid, RATCHET_LINE[0])
+        h.call("POST", f"/api/session/{sid}/model",
+               {"modelID": "anthropic/claude-opus-5.5", "providerID": "openrouter"})
+        served = ["anthropic/claude-sonnet-5.5"]
+        dispatched = [""]
+        for p in [RATCHET_LINE[1].replace("@planner ", "")] + RATCHET_LINE[2:]:
+            dispatched.append(h.prompt(sid, p) or "")
+            served.append(serving_model(h, sid) or "?")
+        hits = [any(x in (s or "") for x in [want]) for s, want in zip(served, RATCHET_EXPECT)]
+        note_ok = "switch" in (dispatched[2] or "").lower() and "budi-orc" in (dispatched[2] or "")
+        ok = all(hits) and note_ok
+        report("S25 (explicit pick) ratchet: follow-ups detour down, next task prompt switches back", ok,
+               [f"served: {served}", f"expected tiers: {RATCHET_EXPECT}; detour note in prompt 3: {note_ok}"])
+    run("S25", s25)
 
     # --- S19: capture-unavailable honesty (separate install) ---
     if not only or "S19" in only:
