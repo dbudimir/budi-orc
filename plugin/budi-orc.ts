@@ -78,7 +78,7 @@ export default Plugin.define({
                     ? inv.prompt.parts.map((x: any) => x?.text ?? "").join(" ")
                     : ""
               const args = parseOrcArgs(argText)
-              const notice = (body: string) => adapter.showNotice(sessionID, body)
+              const notice = (body: string) => adapter.showReadout(sessionID, body)
               log(`orc command: ${argText.trim().slice(0, 80) || "(bare)"}`)
               if (args.kind === "status") {
                 await notice(

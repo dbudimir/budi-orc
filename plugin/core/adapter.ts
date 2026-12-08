@@ -38,16 +38,19 @@ export interface HostAdapter {
    *  NOTE (field evidence, Dec 7 2026): on OpenCode 2.4.5's TUI these
    *  forms never surfaced for the user — every ask went unanswered to
    *  timeout. Kept for hosts that render forms; user-facing command
-   *  output must NOT depend on it (see showNotice). */
+   *  output must NOT depend on it (see showReadout). */
   holdAndAsk(sessionID: string, title: string, options: { value: string; label: string }[]): Promise<string | undefined>
-  /** Display a notice in the session transcript (a synthetic
-   *  message). This is the only reliable visible channel a plugin
-   *  command has: command return values are discarded (204, no
-   *  transcript entry) and forms may not render (above). Notices
-   *  are queued, not wake-ups: they surface as their own transcript
-   *  entry at the session's next wake, so the model treats them as
-   *  background instead of answering them like prompts. */
-  showNotice(sessionID: string, text: string): Promise<void>
+  /** Present a readout in the session, immediately and verbatim.
+   *  This is the only channel that reliably renders in the 2.4.5
+   *  TUI: command return values are discarded (204, no transcript
+   *  entry), forms never surfaced, and queued (resume:false)
+   *  synthetic notices often never appeared for the user at all
+   *  (field reports, Dec 7–8 2026). The adapter therefore wakes
+   *  the session with the readout framed as a repeat-verbatim
+   *  instruction; the model's reply IS the readout. Costs one
+   *  small turn on the session's model — the price of a visible,
+   *  system-voiced readout on this host. */
+  showReadout(sessionID: string, text: string): Promise<void>
   /** Switch a session's model (provider slug, e.g. openrouter-style id). */
   switchModel(sessionID: string, providerID: string, modelID: string): Promise<void>
   /** Restrict the tool catalog for subsequent dispatches in a session.
