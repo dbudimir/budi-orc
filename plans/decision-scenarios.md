@@ -48,14 +48,15 @@ actually accumulates state.
   billing system instead" → if Jev new-task p ≥ 0.85 the rule is
   overturned (new task); below 0.85 it continues. Either outcome
   passes if consistent with the logged p and the configured bar.
-- **S21 · Live strong overturn.** Checkout task, then "write the
-  release notes for the checkout payment flow rework" → the prompt
-  shares four content words with the brief (checkout, payment,
-  flow, rework), so the rule marks a STRONG continue — but release
-  notes are a different task from the rework, the same shape as
-  S1's logs prompt. Unlike S5 this asserts the firing side, not
-  the invariant: Jev's new-task p must reach the 0.85 bar, the
-  turn must break free as a new task, and the `STRONG RULE
+- **S21 · Live strong overturn.** Checkout task, then "pull the
+  logs from this session and summarize what decisions we made
+  about the checkout payment flow" → the prompt shares three
+  content words with the brief (checkout, payment, flow), so the
+  rule marks a STRONG continue — but a meta-lookup about the work
+  is a different task from the work, the shape S1's logs prompt
+  proved (Jev p=0.92). Unlike S5 this asserts the firing side,
+  not the invariant: Jev's new-task p must reach the 0.85 bar,
+  the turn must break free as a new task, and the `STRONG RULE
   OVERTURNED` line must be in the log. A failure prints Jev's
   number, so it reads as evidence about whether 0.85 is reachable
   in practice, not as a system bug.
@@ -156,3 +157,14 @@ still owed, from a session where Jev answers. If it fails, the
 fallback candidate is the help-center article ("write a
 help-center article explaining how the checkout payment flow
 handles failed cards"), which also marks strong.
+
+**Attempt 1 (Dec 8, 2026): FAILED, informatively.** Jev put
+new-task at **p=0.05** for the release-notes prompt — it read
+release notes as documenting the same work and *agreed* with
+the rule, so no veto question ever arose. The system behaved
+consistently; the scenario's premise was wrong. Release notes
+are a product OF the task; S1's shape is a lookup ABOUT a task.
+**Attempt 2** therefore uses the logs/meta shape directly:
+"pull the logs from this session and summarize what decisions
+we made about the checkout payment flow" (verified strong
+offline: checkout, payment, flow).

@@ -226,19 +226,21 @@ def main():
 
     def s21(log, mark):
         # Live strong-tier overturn (added after the first run, which
-        # only ever exercised the upheld side). The release-notes
-        # prompt shares FOUR content words with the checkout brief
-        # (checkout, payment, flow, rework) so the rule marks a
-        # STRONG continue — but writing release notes is a different
-        # task from reworking the flow, the same shape as S1's logs
-        # prompt (p=0.92 new-task). This asserts the firing side, not
-        # the invariant: Jev must land new-task at or over the 0.85
-        # bar AND the turn must break free with the overturn logged.
-        # A FAIL here prints Jev's number: it means the prompt does
-        # not reliably overturn, which is itself evidence about
-        # whether 0.85 is reachable in practice.
+        # only ever exercised the upheld side). ATTEMPT 1 used
+        # "write the release notes for the checkout payment flow
+        # rework" (four shared words, strong) — and Jev put new-task
+        # at p=0.05: release notes read as documenting the same
+        # work, so Jev AGREED with the rule and no veto question
+        # arose. ATTEMPT 2 (this version) uses the logs/meta shape
+        # that scored p=0.92 in S1 — a lookup ABOUT the work, not a
+        # product OF it — sharing three words with the brief
+        # (checkout, payment, flow; verified strong offline). This
+        # asserts the firing side, not the invariant: Jev must land
+        # new-task at or over the 0.85 bar AND the turn must break
+        # free with the overturn logged. A FAIL prints Jev's number:
+        # evidence about whether 0.85 is reachable in practice.
         sid = h.session(); h.prompt(sid, "rework the checkout payment flow in this app")
-        m2 = len(h.log()); h.prompt(sid, "write the release notes for the checkout payment flow rework")
+        m2 = len(h.log()); h.prompt(sid, "pull the logs from this session and summarize what decisions we made about the checkout payment flow")
         sl = h.log()[m2:]
         p = jev_newtask_p(sl)
         cont = continuity_lines(sl)
