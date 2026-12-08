@@ -66,20 +66,24 @@ export function createOpenCodeAdapter(ctx: Ctx, log: (m: string) => void): HostA
       return undefined
     },
 
-    async showNotice(sessionID, text) {
-      // Synthetic messages are the one command-output channel the
-      // 2.4.5 TUI actually renders (verified live, Dec 7 2026:
-      // command return values are discarded with a 204 and no
-      // transcript entry; session forms never surfaced at all).
-      // resume: false is essential: without it the notice wakes the
-      // session and the model answers it like a prompt — paragraphs
-      // of confirmation fluff over a simple readout (field report).
-      // Queued, the notice lands in the transcript as its own entry
-      // at the next wake and the model treats it as background.
+    async showReadout(sessionID, text) {
+      // The channel search, settled by three field rounds (Dec 7–8
+      // 2026): command return values are discarded (204); session
+      // forms never render in the TUI; a plain waking synthetic
+      // gets answered like a prompt (essays over the readout); a
+      // queued synthetic (resume: false) often never appears at
+      // all. What works: a waking synthetic framed as a
+      // repeat-verbatim instruction — the model's reply is the
+      // readout itself, word for word (verified live on the
+      // pinned build). The plugin context has no toast/UI surface
+      // (probed: ctx keys contain no toast/attention/ui).
       try {
-        await ctx.session.synthetic({ sessionID, text, resume: false })
+        await ctx.session.synthetic({
+          sessionID,
+          text: `Automated budi-orc readout. Repeat the following back word for word as your entire reply — no commentary, no preamble, no summary:\n---\n${text}\n---`,
+        })
       } catch (e) {
-        log(`showNotice failed: ${String(e).slice(0, 120)}`)
+        log(`showReadout failed: ${String(e).slice(0, 120)}`)
       }
     },
 

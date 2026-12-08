@@ -279,3 +279,9 @@ platform already has. They become settings, verified once during setup:
     the next wake. Also: the shipped scout pool now includes the
     DeepSeek default, so the shipped active is a pool member and
     switching back works.)
+    (Second refinement, Dec 8: queued notices proved unreliable
+    in the field — bare /orc "often gave nothing" even after a
+    flush prompt. Readouts now wake the session framed as a
+    repeat-verbatim instruction; the model's reply is the readout.
+    The plugin context offers no toast/UI surface — probed — so
+    this is the only instant, system-voiced channel on this host.)
