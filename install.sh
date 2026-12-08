@@ -61,9 +61,16 @@ browser_path() {
   return 1
 }
 
-auth_store_key() {
-  local store="${XDG_DATA_HOME:-${HOME}/.local/share}/opencode/auth.json"
-  [ -f "$store" ] && grep -q '"openrouter"' "$store"
+stored_key() {
+  # Where /connect keeps keys in OpenCode 2.4.5: the credential table
+  # of opencode.db (sqlite). auth.json is the legacy location.
+  local dir="${XDG_DATA_HOME:-${HOME}/.local/share}/opencode"
+  if [ -f "${dir}/opencode.db" ] && command -v sqlite3 >/dev/null 2>&1; then
+    local n
+    n="$(sqlite3 -readonly "${dir}/opencode.db" "SELECT COUNT(*) FROM credential WHERE integration_id LIKE 'openrouter%' AND COALESCE(active,1) != 0" 2>/dev/null || echo 0)"
+    [ "${n}" != "0" ] && [ -n "${n}" ] && return 0
+  fi
+  [ -f "${dir}/auth.json" ] && grep -q '"openrouter"' "${dir}/auth.json"
 }
 
 echo "budi-orc installer (plugin for OpenCode V2, pinned ${PINNED_VERSION})"
@@ -88,11 +95,12 @@ esac
 
 # --- 2. OpenRouter key check ----------------------------------------------
 # The plugin resolves the key in this order: OPENROUTER_API_KEY, then
-# the key OpenCode stored via /connect (~/.local/share/opencode/
-# auth.json). Either one is enough.
+# OpenCode's credential store (the credential table of
+# ~/.local/share/opencode/opencode.db, where /connect writes in
+# 2.4.5; legacy auth.json also honored). Either route is enough.
 if [ -n "${OPENROUTER_API_KEY:-}" ]; then
   echo "ok: OPENROUTER_API_KEY is set (Jev shadow routing can run)"
-elif auth_store_key; then
+elif stored_key; then
   echo "ok: no env key, but OpenCode has an OpenRouter key stored (/connect) — the plugin will use it"
 else
   echo "WARNING: no OpenRouter key found (env var unset, nothing stored by /connect)."
