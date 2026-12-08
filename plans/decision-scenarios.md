@@ -107,3 +107,21 @@ Each scenario prints PASS/FAIL with the deciding log lines as
 evidence. A FAIL on an invariant scenario prints Jev's logged
 probabilities and the configured bars, so the disagreement is
 about the numbers, not about what the system did.
+
+## First run — Dec 8, 2026
+
+**21/21 passed** (~12 minutes, against the mock storefront).
+Notable numbers: S1's logs prompt broke free via Jev at p=0.92,
+S2 at p=0.76; S3's weak reference held because Jev put new-task
+at p=0.0; S5's strong reference held because Jev put new-task
+at p=0.44, under the 0.85 bar; S10 advanced planner → executor
+on the same task id with the live report already on disk; S16
+saved a real capture.png of the fixture's home page; zero
+holdAndAsk timeouts anywhere.
+
+Honest gap: this run exercised the **upheld** side of both veto
+invariants but never a live **overturn** — no marked rule met a
+Jev verdict over its bar. The firing side is covered by the core
+unit tests (strong overturn at p=0.87) but not yet by a live
+scenario; a prompt that reliably makes Jev contradict a strong
+reference at ≥0.85 is still wanted.
