@@ -107,6 +107,7 @@ export default Plugin.define({
     }
 
     adapter.onPrompt(async (p) => {
+      log(`prompt "${p.text.slice(0, 160).replace(/"/g, "'")}"`)
       const sessionModelsSnapshot = sessionModels.get(p.sessionID) ?? models
       if (!sessionModels.has(p.sessionID)) sessionModels.set(p.sessionID, models)
       const session = sessions.get(p.sessionID)
@@ -115,6 +116,7 @@ export default Plugin.define({
         jev,
         log,
         askContinuity: async (brief, suggestion, lean) => {
+          log(`continuity ask: rule suggested ${suggestion} (task: "${brief.slice(0, 80).replace(/"/g, "'")}")`)
           const answer = await adapter.holdAndAsk(
             p.sessionID,
             `Continue the current task ("${brief.slice(0, 80)}") or start a new task?${lean ? ` Jev leans: ${lean}.` : ""} Suggested: ${suggestion}.`,
@@ -123,7 +125,9 @@ export default Plugin.define({
               { value: "new-task", label: "new-task" },
             ],
           )
-          return answer === "new-task" ? "new-task" : "continue"
+          const choice = answer === "new-task" ? "new-task" : "continue"
+          log(`continuity ask answered: ${choice} (gold label)`)
+          return choice
         },
       })
 
@@ -188,6 +192,7 @@ export default Plugin.define({
         log(`visual ${visual} (user asked)`)
       }
 
+      if (visual) log(`visual decision: ${visual}`)
       // Apply the routed tier pin and lock the phase's bundle (06).
       const tier = ROUTE_TIER[result.finalRoute]
       if (tier) {
