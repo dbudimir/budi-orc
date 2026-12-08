@@ -209,10 +209,75 @@ export function askSuggestion(state: SessionState): "continue" | "new-task" {
   return state.activeTask?.status === "reported" ? "new-task" : "continue"
 }
 
+/** Is this line plausibly authored prose (vs machine output)?
+ *  Prose: reasonably short, several real words, mostly letters.
+ *  Stack frames, test-runner markers, JSON and log lines fail it. */
+function isProseLine(line: string): boolean {
+  const t = line.trim()
+  if (!t || t.length > 300) return false
+  // Machine shapes first: stack frames are full of alphabetic
+  // tokens and pass a naive word test, so reject them (and
+  // call-site coordinates, error banners, runner glyphs) by form.
+  if (/^\s*at\s/.test(line)) return false
+  if (/:\d+:\d+/.test(t)) return false
+  if (/^\S+:\d+$/.test(t)) return false // path:line with no spaces (dump header lines)
+  if (/^error:/i.test(t)) return false
+  if (/^[ℹ✖✔⚠]/.test(t)) return false
+  const words = t.match(/[A-Za-z][A-Za-z'-]*/g) ?? []
+  if (words.length < 3) return false
+  const letters = words.join("").length
+  return letters >= t.replace(/\s/g, "").length * 0.45
+}
+
+/** Derive a task brief from the user's AUTHORED lines (Dec 8,
+ *  2026 — the S22 finding). A paste-first prompt (an incident
+ *  report, a stack dump) otherwise makes the brief the paste
+ *  verbatim, and continuity then matches on machine boilerplate
+ *  (node, module, package, json…) instead of the user's words:
+ *  dumps resemble each other, so the wrong things glue and the
+ *  right things split. The brief keeps the prose outside the
+ *  paste body — fenced blocks are stripped, and a paste body is
+ *  a window of mostly non-prose lines — while the FULL prompt
+ *  still goes to the model untouched, and named files are still
+ *  extracted from the full text (a dump's file paths genuinely
+ *  are in play). Prompts with no paste in them are returned
+ *  unchanged; an all-paste prompt falls back to its head. */
+export function deriveBrief(text: string): string {
+  const noFences = text.replace(/```[\s\S]*?(```|$)/g, "\n")
+  const hadFences = noFences !== text
+  const lines = noFences.split("\n")
+  const prose = lines.map(isProseLine)
+  // Paste body: from the first run of ≥4 consecutive non-prose
+  // lines to the end of the last such run. (Prose written between
+  // two pastes in one prompt is collateral — rare, and usually
+  // just "and also this:".) A window-density test was tried first
+  // and swallowed the authored edges, whose windows are mostly
+  // paste by count; runs anchor on where prose actually stops.
+  let start = -1
+  let end = -1
+  let run = 0
+  for (let i = 0; i < lines.length; i++) {
+    run = prose[i] ? 0 : run + 1
+    if (run >= 4) {
+      if (start === -1) start = i - 3
+      end = i + 1
+    }
+  }
+  if (start === -1) {
+    // No paste body detected: unchanged, unless fences were
+    // stripped — then keep the prose that surrounded them.
+    if (!hadFences) return text
+    const kept = lines.filter((_, i) => prose[i]).join(" ").replace(/\s+/g, " ").trim()
+    return kept || text.slice(0, 200).trim()
+  }
+  const kept = lines.filter((_, i) => prose[i] && (i < start || i >= end)).join(" ").replace(/\s+/g, " ").trim()
+  return kept || text.slice(0, 200).trim()
+}
+
 export function beginTask(state: SessionState, brief: string, phase: string, agent: string, model: string, catalogHash: string): SessionState {
   return {
     ...state,
-    activeTask: { id: `task-${Date.now()}`, brief, status: "in-progress", phase, agent, model },
+    activeTask: { id: `task-${Date.now()}`, brief: deriveBrief(brief), status: "in-progress", phase, agent, model },
     catalogHash,
     filesInPlay: [...new Set([...state.filesInPlay, ...namedFiles(brief)])],
   }

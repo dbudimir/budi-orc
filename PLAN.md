@@ -358,3 +358,17 @@ platform already has. They become settings, verified once during setup:
     are anticorrelated, so the strong tier's practical function
     is evidence + visibility, with overturns living at the weak
     tier.
+28. **Briefs are derived from the user's authored lines**
+    (Dec 8, 2026, from the S22 incident-profile finding). A task's
+    brief was the opening prompt verbatim, so a paste-first
+    prompt (an incident report with a test dump) made the brief
+    the dump — and continuity matched on machine boilerplate
+    (node, module, typeless, package, json…) instead of the
+    user's words. `beginTask` now stores `deriveBrief(prompt)`:
+    fenced blocks stripped, the paste body (runs of ≥4 non-prose
+    lines, with stack frames and log shapes rejected by form)
+    removed, authored prose before and after kept; the full
+    prompt still goes to the model untouched, and named files
+    are still extracted from the full text (a dump's paths
+    genuinely are in play). Prompts without a paste are
+    unchanged; an all-paste prompt falls back to its head.

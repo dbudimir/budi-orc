@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test"
-import { decideContinuity, beginTask, type SessionState } from "./session"
+import { decideContinuity, beginTask, deriveBrief, type SessionState } from "./session"
 
 const base: SessionState = {
   activeTask: {
@@ -68,6 +68,68 @@ describe("04 signals", () => {
     const s = beginTask({ filesInPlay: [], openLoops: [] }, "fix the crash in src/api.ts", "executor", "executor", "m", "h1")
     expect(s.filesInPlay).toContain("src/api.ts")
     expect(s.catalogHash).toBe("h1")
+  })
+})
+
+describe("deriveBrief: briefs come from authored lines (S22 finding)", () => {
+  const DUMP = [
+    "node:internal/modules/cjs/loader:1568",
+    "  throw err;",
+    "  ^",
+    "Error: Cannot find module '/app/test'",
+    "    at Module._resolveFilename (node:internal/modules/cjs/loader:1118:27)",
+    "    at Module._load (node:internal/modules/cjs/loader:1341:5)",
+    "    at Module.executeUserEntryPoint [as runMain] (node:internal/main/run_main_module:33:47)",
+    "  code: 'MODULE_NOT_FOUND',",
+    "  requireStack: []",
+    "Node.js v24.22.1",
+    "✖ test (105.039958ms)",
+    "ℹ tests 1",
+    "ℹ pass 0",
+    "ℹ fail 1",
+  ].join("\n")
+
+  test("an ordinary prompt is its own brief, unchanged", () => {
+    const p = "add a dark-mode toggle to the settings page"
+    expect(deriveBrief(p)).toBe(p)
+  })
+
+  test("a paste-first prompt's brief is the authored intro, not the dump", () => {
+    const p = `the checkout tests are failing and I need to figure out why. here's the output:\n\n${DUMP}`
+    const brief = deriveBrief(p)
+    expect(brief).toContain("the checkout tests are failing")
+    expect(brief).not.toContain("MODULE_NOT_FOUND")
+    expect(brief).not.toContain("Module._load")
+    expect(brief.length).toBeLessThan(200)
+  })
+
+  test("authored lines after the paste survive too", () => {
+    const p = `the checkout tests are failing, output below\n\n${DUMP}\n\nwhat is causing this error?`
+    const brief = deriveBrief(p)
+    expect(brief).toContain("the checkout tests are failing")
+    expect(brief).toContain("what is causing this error?")
+    expect(brief).not.toContain("requireStack")
+  })
+
+  test("fenced code is stripped; surrounding prose is kept", () => {
+    const p = "can you fix the total calculation in this function please\n\n```js\nexport function cartTotal(items) {\n  return items.reduce((sum, item) => sum + item.price, 0)\n}\n```"
+    const brief = deriveBrief(p)
+    expect(brief).toContain("can you fix the total calculation")
+    expect(brief).not.toContain("cartTotal(items)")
+  })
+
+  test("an all-paste prompt falls back to a non-empty head", () => {
+    const brief = deriveBrief(DUMP)
+    expect(brief.length).toBeGreaterThan(0)
+    expect(brief.length).toBeLessThanOrEqual(200)
+  })
+
+  test("beginTask: brief excludes dump words, files in play still come from the full text", () => {
+    const p = `the checkout tests are failing and I need to figure out why. here's the output:\n\n${DUMP}\nfile: test/cart.test.js`
+    const s = beginTask({ filesInPlay: [], openLoops: [] }, p, "executor", "executor", "m", "h1")
+    expect(s.activeTask!.brief).not.toContain("MODULE_NOT_FOUND")
+    expect(s.activeTask!.brief).toContain("checkout tests are failing")
+    expect(s.filesInPlay).toContain("test/cart.test.js")
   })
 })
 
