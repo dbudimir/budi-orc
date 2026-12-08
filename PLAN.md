@@ -285,3 +285,18 @@ platform already has. They become settings, verified once during setup:
     repeat-verbatim instruction; the model's reply is the readout.
     The plugin context offers no toast/UI surface — probed — so
     this is the only instant, system-voiced channel on this host.)
+24. **Asks announce; they do not block** (user, Dec 8, 2026;
+    refines the ask-on-ambiguity half of the Dec 7 dispositions).
+    Field evidence: every blocking ask on OpenCode 2.4.5's TUI is a
+    60-second hang — the form never renders — and the timed-out
+    default was the system's own suggestion in every logged case.
+    Depending on users knowing explicit signal phrases ("with
+    visuals") is not realistic either (user, Dec 8). So, in the
+    default `askMode: "announce"` (config/rules.json): continuity
+    disagreements proceed on the rule's suggestion, visual consent
+    follows a confident Jev pick or defaults to skip, and each
+    assumption is announced inside the turn it affects, where the
+    override phrases are taught at the moment they matter.
+    Announced assumptions are logged as assumptions — never as
+    gold labels for the shadow review. `askMode: "form"` restores
+    blocking asks for hosts whose clients render forms.

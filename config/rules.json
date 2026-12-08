@@ -1,5 +1,6 @@
 {
   "comment": "Deterministic routing rules for budi-orc subtask 03. The lexicon and ceilings are config, changed deliberately, never learned automatically.",
+  "askMode": "announce",
   "verbs": [
     "rename",
     "change",

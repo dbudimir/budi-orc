@@ -15,7 +15,7 @@ import { mkdirSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
 import { routeTurn } from "./core/turn"
 import { beginTask, type SessionState } from "./core/session"
-import { OpenRouterJevClient } from "./core/jev"
+import { OpenRouterJevClient, topProbability } from "./core/jev"
 import { catalogFor, catalogHash, chooseBundle } from "./core/pruning"
 import { buildTaskReport, CostLedger, formatCostLine } from "./core/report"
 import { decideVisual } from "./core/visual"
@@ -55,7 +55,12 @@ export default Plugin.define({
     })
     const resolved = resolveOpenRouterKey()
     const jev = resolved ? new OpenRouterJevClient(resolved.key) : undefined
-    log(`budi-orc loaded; jev=${jev ? `live (shadow mode, key from ${resolved!.source})` : "not configured (no key in env or OpenCode's credential store)"}; sessions restored: ${sessions.size}; capabilities ${JSON.stringify(adapter.capabilities)}`)
+    // Decision 24: asks default to "announce" (proceed on the
+    // suggestion, announce the assumption in the turn) because this
+    // host's form UI never renders — a blocking ask is a 60s hang.
+    // "form" restores blocking asks for hosts that render them.
+    const askMode = rules.askMode ?? "announce"
+    log(`budi-orc loaded; jev=${jev ? `live (shadow mode, key from ${resolved!.source})` : "not configured (no key in env or OpenCode's credential store)"}; askMode=${askMode}; sessions restored: ${sessions.size}; capabilities ${JSON.stringify(adapter.capabilities)}`)
 
     // /orc command (decision 23, superseding the /tier forms of
     // decision 20): form-free. The 2.4.5 TUI never rendered the
@@ -120,11 +125,26 @@ export default Plugin.define({
       const sessionModelsSnapshot = sessionModels.get(p.sessionID) ?? models
       if (!sessionModels.has(p.sessionID)) sessionModels.set(p.sessionID, models)
       const session = sessions.get(p.sessionID)
+      // Assumptions made on the user's behalf this turn (announce
+      // mode), prepended to the dispatched prompt so they are
+      // visible in the transcript and correctable by reply.
+      const notes: string[] = []
+      const notedText = () => (notes.length ? `[budi-orc] ${notes.join(" ")}\n\n${p.text}` : p.text)
       const result = await routeTurn({ text: p.text }, session, {
         rules,
         jev,
         log,
+        askMode,
         askContinuity: async (brief, suggestion, lean) => {
+          if (askMode === "announce") {
+            log(`continuity assumed: ${suggestion} (announced${lean ? `; jev leaned ${lean}` : ""})`)
+            notes.push(
+              suggestion === "continue"
+                ? `Continued your current task ("${brief.slice(0, 60)}") — say "new task" if that's wrong.`
+                : `Started this as a new task — say "continue" if you meant the previous one.`,
+            )
+            return suggestion
+          }
           log(`continuity ask: rule suggested ${suggestion} (task: "${brief.slice(0, 80).replace(/"/g, "'")}")`)
           const answer = await adapter.holdAndAsk(
             p.sessionID,
@@ -150,7 +170,7 @@ export default Plugin.define({
       if (continuing && session?.activeTask) {
         log(`continuing: ${session.activeTask.agent} · ${session.activeTask.model} · catalog locked (${session.catalogHash})`)
         persist()
-        return { text: p.text }
+        return { text: notedText() }
       }
 
       // A new task closes the previous one: write its report (13).
@@ -188,7 +208,22 @@ export default Plugin.define({
       let visual: string | undefined
       if (vd.capture === "yes") visual = "capture"
       else if (vd.capture === "no") visual = vd.applicability === "visual" ? "skip" : undefined
-      else {
+      else if (askMode === "announce") {
+        // No blocking consent form on this host (decision 24): a
+        // confident Jev visual pick is followed and announced;
+        // anything less certain defaults to skip — the outcome the
+        // timed-out asks reached anyway. The announcement teaches
+        // the override phrases at the moment they matter.
+        const jv = result.jevAnswers?.answers.visual
+        const jp = jv ? topProbability(jv) : 0
+        visual = jv?.choice === "capture" && jp >= 0.6 ? "capture" : "skip"
+        log(`visual assumed: ${visual} (announced; jev visual ${jv ? `${jv.choice} p=${jp.toFixed(2)}` : "unavailable"})`)
+        notes.push(
+          visual === "capture"
+            ? `I'll capture the result for you to verify — say "no visuals" if you don't want that.`
+            : `Skipped visual capture — say "with visuals" if you want screenshots of the result.`,
+        )
+      } else {
         const answer = await adapter.holdAndAsk(
           p.sessionID,
           "This looks like visual work. Capture screenshots/video of the result for you to verify? (capture-for-user — no designer loop unless you approve one)",
@@ -231,7 +266,7 @@ export default Plugin.define({
         }
       }
       persist()
-      return { text: p.text }
+      return { text: notedText() }
     })
   },
 })
