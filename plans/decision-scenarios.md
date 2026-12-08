@@ -13,6 +13,18 @@ as **invariants** (the outcome must be consistent with Jev's
 logged probabilities and the configured bars), never as exact
 probabilities — Jev is a live model, not a fixture.
 
+All scenarios run inside the fixture app in
+`tools/scenario-runner/mock-project/` — a small storefront with a
+home-page carousel, a footer whose design concepts are documented
+in `docs/footer-concepts.md`, a settings page with a dark-mode
+toggle, a checkout payment flow, a config file that really
+contains `maxRetry`, and a single-voice module waiting to become
+a picker. Every prompt in the suite references something that
+actually exists there, the dev server on :7700 serves the fixture
+itself (so captures show the real page), and edits land in real
+files that later scenarios can see — the way a working session
+actually accumulates state.
+
 ## Continuity
 
 - **S1 · Field glue #1 (logs prompt).** Planner task active

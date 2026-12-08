@@ -40,6 +40,12 @@ class Harness:
         self.home = os.path.join(self.dir, "data")
         for name in ("plugin", "config") + (("tools",) if with_capture else ()):
             shutil.copytree(os.path.join(REPO, name), os.path.join(self.proj, name))
+        # The mock project is the working directory's content: the
+        # prompts reference its real files (footer concepts doc,
+        # settings toggle, checkout flow, maxRetry), so decisions
+        # and edits happen against something shaped like real work.
+        shutil.copytree(os.path.join(REPO, "tools", "scenario-runner", "mock-project"),
+                        self.proj, dirs_exist_ok=True)
         os.makedirs(os.path.join(self.proj, ".opencode", "plugins"))
         with open(os.path.join(self.proj, ".opencode", "plugins", "budi-orc.ts"), "w") as f:
             f.write('export { default } from "../../plugin/budi-orc"\n')
@@ -134,14 +140,12 @@ def main():
     if "--only" in sys.argv:
         only = set(sys.argv[sys.argv.index("--only") + 1].split(","))
 
-    # Trivial site for the capture scenarios.
-    webdir = "/tmp/budi-scenarios-web"
-    os.makedirs(webdir, exist_ok=True)
-    with open(os.path.join(webdir, "index.html"), "w") as f:
-        f.write("<html><body><footer>icons</footer></body></html>")
-    web = subprocess.Popen([sys.executable, "-m", "http.server", "7700"], cwd=webdir,
-                           stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     h = Harness("main", with_capture=True)
+    # Serve the mock project itself on 7700: capture screenshots
+    # show the real storefront (carousel + footer), and the
+    # footer/carousel prompts have a true page behind the URL.
+    web = subprocess.Popen([sys.executable, "-m", "http.server", "7700"], cwd=h.proj,
+                           stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     bars = json.load(open(os.path.join(REPO, "config/rules.json")))["jevAuthority"]
     weak_bar, strong_bar = bars["weakOverturn"], bars["strongOverturn"]
 
