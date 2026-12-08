@@ -70,11 +70,14 @@ export function createOpenCodeAdapter(ctx: Ctx, log: (m: string) => void): HostA
     },
 
     onUsage(handler) {
-      void ctx.event.subscribe({
-        types: ["session.step.ended"],
-        handler: (event: any) => {
+      // V2's event.subscribe returns an AsyncIterable — there is no
+      // handler-callback form. (Found live in subtask 12: the callback
+      // form silently never fires.)
+      void (async () => {
+        const stream = await ctx.event.subscribe({ types: ["session.step.ended"] })
+        for await (const event of stream as AsyncIterable<any>) {
           const u = event?.data?.usage ?? event?.data?.tokens
-          if (!u) return
+          if (!u) continue
           handler({
             sessionID: event.data.sessionID,
             input: u.input ?? 0,
@@ -83,20 +86,20 @@ export function createOpenCodeAdapter(ctx: Ctx, log: (m: string) => void): HostA
             cacheWrite: u.cache?.write ?? 0,
             cost: event.data.cost ?? 0,
           })
-        },
-      })
+        }
+      })()
     },
 
     onSessionEvent(handler) {
-      void ctx.event.subscribe({
-        types: ["session.created", "session.compacted", "session.deleted"],
-        handler: (event: any) => {
+      void (async () => {
+        const stream = await ctx.event.subscribe({ types: ["session.created", "session.compacted", "session.deleted"] })
+        for await (const event of stream as AsyncIterable<any>) {
           const kind =
             event.type === "session.created" ? "created"
             : event.type === "session.compacted" ? "compacted" : "ended"
           handler(kind, event?.data?.sessionID ?? event?.data?.id ?? "")
-        },
-      })
+        }
+      })()
     },
   }
 }

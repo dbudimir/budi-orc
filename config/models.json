@@ -6,6 +6,10 @@
       "pool": [
         "anthropic/claude-haiku-5.5",
         "openai/gpt-6-luna"
+      ],
+      "fallbacks": [
+        "anthropic/claude-haiku-5.5",
+        "openai/gpt-6-luna"
       ]
     },
     "workhorse": {
@@ -13,11 +17,19 @@
       "pool": [
         "openai/gpt-6.2-sol",
         "google/gemini-4-hydrogen"
+      ],
+      "fallbacks": [
+        "openai/gpt-6.2-sol",
+        "google/gemini-4-hydrogen"
       ]
     },
     "frontier": {
       "active": "anthropic/claude-opus-5.5",
       "pool": [
+        "google/gemini-4-neon",
+        "openai/gpt-6.2-astra"
+      ],
+      "fallbacks": [
         "google/gemini-4-neon",
         "openai/gpt-6.2-astra"
       ]
