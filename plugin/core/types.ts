@@ -69,7 +69,7 @@ export interface RulesConfig {
   /** Decision 26: the Jev confidence required to overturn a
    *  rule-decided continuity continue, by rule strength. Tuning is
    *  a config edit, never a code release. */
-  jevAuthority?: { weakOverturn?: number; strongOverturn?: number }
+  jevAuthority?: { weakOverturn?: number; strongOverturn?: number; announceFloor?: number }
   continuity?: ContinuityConfig
   verbs: string[]
   uncertaintyWords: string[]

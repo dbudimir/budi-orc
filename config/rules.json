@@ -103,6 +103,7 @@
   },
   "jevAuthority": {
     "weakOverturn": 0.7,
-    "strongOverturn": 0.85
+    "strongOverturn": 0.85,
+    "announceFloor": 0.35
   }
 }
