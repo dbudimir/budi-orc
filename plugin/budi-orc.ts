@@ -20,6 +20,7 @@ import { catalogFor, catalogHash, chooseBundle } from "./core/pruning"
 import { buildTaskReport, CostLedger, formatCostLine } from "./core/report"
 import { decideVisual } from "./core/visual"
 import { appendCentralLog, dataDir, loadSessions, saveSessions } from "./core/store"
+import { resolveOpenRouterKey } from "./core/credentials"
 import { applyTierPick, formatTierSummary, parseTierArg, TIER_NAMES, type ModelsConfig } from "./core/tiers"
 import { createOpenCodeAdapter } from "./adapters/opencode"
 import type { RulesConfig } from "./core/types"
@@ -52,9 +53,9 @@ export default Plugin.define({
       ledger.add(u)
       log(formatCostLine(u))
     })
-    const jevKey = process.env.OPENROUTER_API_KEY
-    const jev = jevKey ? new OpenRouterJevClient(jevKey) : undefined
-    log(`budi-orc loaded; jev=${jev ? "live (shadow mode)" : "not configured"}; sessions restored: ${sessions.size}; capabilities ${JSON.stringify(adapter.capabilities)}`)
+    const resolved = resolveOpenRouterKey()
+    const jev = resolved ? new OpenRouterJevClient(resolved.key) : undefined
+    log(`budi-orc loaded; jev=${jev ? `live (shadow mode, key from ${resolved!.source})` : "not configured (no key in env or OpenCode auth store)"}; sessions restored: ${sessions.size}; capabilities ${JSON.stringify(adapter.capabilities)}`)
 
     // /tier commands (decision 20): overview + pool picker via the
     // session form; the pick writes config and applies next session.
