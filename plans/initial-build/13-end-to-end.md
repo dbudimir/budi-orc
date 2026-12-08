@@ -31,3 +31,28 @@ Expected flow, exactly as the parent plan's diagram shows:
 - A second run of a follow-up prompt ("make the toggle remember the
   choice") continues the same task on the same model with an identical
   prefix hash (continuity + cache working together).
+
+## Infrastructure additions (decision 21, Dec 7, 2026)
+
+- **Central local log.** All plugin log lines (Jev answers, routes,
+  continuity, shadow disagreements, tuning cases) go to
+  `~/.local/share/budi-orc/budi-orc.log` — one file across all
+  projects, each line tagged with its project directory. Per-project
+  `budi-orc.log` files are retired. Fully local, plain text, never
+  uploaded; the minimized-packet rule is unchanged.
+- **Persisted session state.** 04's per-session state (active task,
+  catalog hash, files in play, open loops) is written to
+  `~/.local/share/budi-orc/sessions.json` on every change and reloaded
+  at plugin start, so continuity survives an OpenCode restart. State
+  that fails to load or fails validation is treated as state
+  uncertainty (04 item 5: ask, never guess).
+- **Done-when additions:** a session continued across a plugin restart
+  keeps its task and catalog hash; log lines from two different
+  project directories land in the one central file with correct
+  project tags.
+- **Log growth (measured Dec 7, 2026):** a live turn logs ~850 bytes
+  (the Jev answers JSON is the longest line, ~560 B). At a heavy
+  100 prompts/day that is ~2.5 MB/month, ~30 MB/year of plain text —
+  no rotation needed for size alone, but the writer rolls monthly
+  (`budi-orc-YYYY-MM.log`) so files stay greppable and archivable, and
+  old months compress ~10:1 if the user ever cares.

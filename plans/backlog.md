@@ -150,3 +150,24 @@ These were considered and closed. Do not re-pitch them without new evidence:
 - **Daily spend caps.** Monthly cap only (decided Dec 6, 2026); OpenRouter
   credits roll over, so an unspent month isn't lost.
 - **A per-PR / per-task success metric.** Success is general cost over time.
+
+## Deep backlog — collective tuning (raised Dec 7, 2026; explicitly not now)
+
+- **Centralized shadow reporting across users.** The shadow log is
+  structurally a labeled dataset (signals → rule answer → Jev answer →
+  user correction). Pooled across installs, it could tune the shipped
+  lexicon from data, calibrate promotion thresholds, and remove the
+  cold start. Blockers that keep this deep: opt-in consent and
+  pre-egress redaction (packets contain truncated prompt text),
+  weak ground truth (most disagreements are unlabeled), distribution
+  shift across codebases, poisoning, and the trust cost to the
+  "your data stays local" story.
+- **Stepping stone: shareable rules packs.** Because the rules are
+  config, tuning is portable without any telemetry — users publish and
+  import curated `rules.json` packs (ESLint-config style). Most of the
+  collective benefit, none of the data leaving the machine. Build this
+  before any centralized reporting is reconsidered.
+- **Upstream proposals.** An accepted local tuning change could be
+  submitted upstream (anonymized, aggregate stats only, no prompt
+  text) as a suggested defaults change — the one place a real PR
+  exists in the shipped product's world.

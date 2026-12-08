@@ -173,6 +173,7 @@ one key; it never enters this repo.
 | 11 | [Cache discipline validation](initial-build/11-cache-discipline.md) | 00 | Not started | Locked vs. changed catalog cache tokens, measured |
 | 12 | [Configure OpenRouter](initial-build/12-configure-openrouter.md) | 02 | Not started | Checklist verified by inspection; cost line in a real report |
 | 13 | [End-to-end](initial-build/13-end-to-end.md) | all | Not started | The dark-mode worked example, run for real |
+| 14 | [Shadow review automation](initial-build/14-shadow-review-automation.md) | 05, 13 | Not started | Agent-run review: seeded log → correct clusters + a proposal with passing fixtures |
 
 ## Working method
 

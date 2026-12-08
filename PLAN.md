@@ -239,3 +239,23 @@ platform already has. They become settings, verified once during setup:
     The JSON file remains the storage format; the backlogged
     tier-cycling CLI stays backlogged, and no TUI panel is built.
     Spec lives in subtask 02.
+21. **Central local log + persisted session state** (user, Dec 7,
+    2026). Shadow-mode data must accumulate in ONE place from day one:
+    the plugin log moves from per-project `budi-orc.log` files to a
+    central local log (`~/.local/share/budi-orc/budi-orc.log`, still
+    plain text, still fully local, project recorded per line) so
+    agreement stats span everything the user works on. And session
+    state (04's active task, catalog hash, files in play, open loops)
+    is persisted to disk alongside it, so a restart resumes with real
+    state instead of state-uncertainty asks. Both land in subtask 13.
+22. **Shadow review is automated; the user only decides** (user,
+    Dec 7, 2026). A scheduled/volume-triggered agent reviews the
+    central shadow log, clusters disagreements, judges rule bug vs.
+    Jev error vs. unresolvable (gold labels = the user's actual
+    corrections; it never invents verdicts), and prepares fixes —
+    config diff + fixtures from real cases + a passing suite run.
+    During development the proposals arrive as PRs to this repo; in
+    the shipped plugin they are local proposals against the user's
+    local config in `~/.local/share/budi-orc/` (versioned, reversible).
+    Promotions out of shadow mode are NEVER automated. Spec:
+    subtask 14. Centralized/cross-user tuning is deep backlog.
