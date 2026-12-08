@@ -16,11 +16,49 @@ if (!url || !outDir) {
 const video = rest.includes("--video")
 mkdirSync(outDir, { recursive: true })
 
-const executablePath =
-  process.env.PLAYWRIGHT_CHROMIUM_PATH ??
-  `${process.env.HOME}/.cache/ms-playwright/chromium_headless_shell-1255/chrome-headless-shell-linux64/chrome-headless-shell`
+// Browser resolution order: explicit env override → the newest
+// Playwright-managed Chromium in the cache → a system browser
+// (macOS Chrome/Chromium apps, Linux chromium/google-chrome) →
+// playwright-core's own default. A missing browser is reported with
+// the remedy, not a stack trace.
+import { existsSync, readdirSync } from "node:fs"
 
-const browser = await chromium.launch({ executablePath, args: ["--no-sandbox"] })
+function findBrowser() {
+  if (process.env.PLAYWRIGHT_CHROMIUM_PATH) return process.env.PLAYWRIGHT_CHROMIUM_PATH
+  const cache = `${process.env.HOME}/.cache/ms-playwright`
+  if (existsSync(cache)) {
+    const builds = readdirSync(cache)
+      .filter((d) => d.startsWith("chromium"))
+      .sort()
+      .reverse()
+    for (const build of builds) {
+      for (const sub of [`${build}/chrome-headless-shell-linux64/chrome-headless-shell`, `${build}/chrome-linux/chrome`, `${build}/chrome-mac/Chromium.app/Contents/MacOS/Chromium`]) {
+        const p = `${cache}/${sub}`
+        if (existsSync(p)) return p
+      }
+    }
+  }
+  const system = [
+    "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
+    "/Applications/Chromium.app/Contents/MacOS/Chromium",
+    "/usr/bin/chromium",
+    "/usr/bin/chromium-browser",
+    "/usr/bin/google-chrome",
+  ]
+  return system.find((p) => existsSync(p))
+}
+
+const executablePath = findBrowser()
+let browser
+try {
+  browser = await chromium.launch({ executablePath, args: ["--no-sandbox"] })
+} catch (e) {
+  console.error(
+    "capture: no usable Chromium found. Install one with `npx playwright-core install chromium`, " +
+      "install Google Chrome, or set PLAYWRIGHT_CHROMIUM_PATH to a Chrome/Chromium binary.",
+  )
+  process.exit(1)
+}
 const context = await browser.newContext({
   viewport: { width: 1280, height: 800 },
   ...(video ? { recordVideo: { dir: outDir, size: { width: 1280, height: 800 } } } : {}),
