@@ -168,9 +168,9 @@ one key; it never enters this repo.
 | 06 | [Tool-catalog pruning](initial-build/06-tool-catalog-pruning.md) | 00, 05 | Done (Dec 7, 2026) | Required tools never missing; stable prefix hash; net saving > 0 |
 | 07 | [Plan quality gate](initial-build/07-plan-quality-gate.md) | 05 | Done (Dec 7, 2026) | Complete vs. gappy fixture specs score correctly |
 | 08 | [Verification triage](initial-build/08-verification-triage.md) | 05 | Done (Dec 7, 2026) | Fixture diffs map to expected verification level |
-| 09 | [Visual capture](initial-build/09-visual-capture.md) | 00, 03 | Not started | Sample UI change yields captures in its report |
-| 10 | [Loop guard](initial-build/10-loop-guard.md) | 03 | Not started | Non-converging loop trips the cap and asks |
-| 11 | [Cache discipline validation](initial-build/11-cache-discipline.md) | 00 | Not started | Locked vs. changed catalog cache tokens, measured |
+| 09 | [Visual capture](initial-build/09-visual-capture.md) | 00, 03 | Done (Dec 7, 2026) | Sample UI change yields captures in its report |
+| 10 | [Loop guard](initial-build/10-loop-guard.md) | 03 | Done (Dec 7, 2026) | Non-converging loop trips the cap and asks |
+| 11 | [Cache discipline validation](initial-build/11-cache-discipline.md) | 00 | Done (Dec 7, 2026) | Locked vs. changed catalog cache tokens, measured |
 | 12 | [Configure OpenRouter](initial-build/12-configure-openrouter.md) | 02 | Not started | Checklist verified by inspection; cost line in a real report |
 | 13 | [End-to-end](initial-build/13-end-to-end.md) | all | Not started | The dark-mode worked example, run for real |
 | 14 | [Shadow review automation](initial-build/14-shadow-review-automation.md) | 05, 13 | Not started | Agent-run review: seeded log → correct clusters + a proposal with passing fixtures |
