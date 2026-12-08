@@ -15,15 +15,19 @@ export interface TurnDeps {
   rules: RulesConfig
   routes?: RouteOption[]
   jev?: JevClient
-  /** Host ask-user primitive (04): resolves the user's choice. */
+  /** Host ask-user primitive (04): resolves the user's choice. In
+   *  announce mode (decision 24) the host resolves WITHOUT asking —
+   *  it returns the suggestion and announces the assumption — so
+   *  the result is recorded as "announced", never as a gold label. */
   askContinuity?: (taskBrief: string, suggestion: "continue" | "new-task", lean?: string) => Promise<"continue" | "new-task">
+  askMode?: "announce" | "form"
   log?: (line: string) => void
   /** Below this top-probability, a Jev answer does not decide. */
   confidenceGate?: number
 }
 
 export interface TurnResult {
-  continuity?: { outcome: ContinuityOutcome; signal: string; via: "explicit" | "rule" | "jev" | "asked" | "lean" }
+  continuity?: { outcome: ContinuityOutcome; signal: string; via: "explicit" | "rule" | "jev" | "asked" | "announced" | "lean" }
   decision: Decision
   /** Final route after shadow resolution / Jev / fallback. */
   finalRoute: string
@@ -89,12 +93,18 @@ export async function routeTurn(
       const suggestion = askSuggestion(session)
       const lean = ja ? `${ja.choice} (p=${topProbability(ja).toFixed(2)})` : undefined
       const choice = await deps.askContinuity(session.activeTask.brief, suggestion, lean)
+      const announced = deps.askMode === "announce"
       continuity = {
         outcome: choice === "continue" ? "continue-same-phase" : "new-task",
-        signal: `asked user (suggestion: ${suggestion}${jevError ? ", jev down" : ""})`,
-        via: "asked",
+        signal: `${announced ? "announced assumption" : "asked user"} (suggestion: ${suggestion}${jevError ? ", jev down" : ""})`,
+        via: announced ? "announced" : "asked",
       }
-      log(`continuity tuning case: asked → ${choice}; prompt="${ctx.text.slice(0, 120)}"`)
+      // Only a real user answer is a tuning case / gold label. An
+      // announced assumption is the system proceeding on its own
+      // suggestion — logged differently so the shadow review never
+      // mistakes it for user ground truth (decision 24).
+      if (announced) log(`continuity assumed: ${choice} (announced; suggestion was ${suggestion})`)
+      else log(`continuity tuning case: asked → ${choice}; prompt="${ctx.text.slice(0, 120)}"`)
     } else {
       const suggestion = askSuggestion(session!)
       continuity = {

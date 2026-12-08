@@ -110,3 +110,21 @@ describe("04+05 continuity through the turn", () => {
     expect(r.continuity?.outcome).toBe("new-task")
   })
 })
+
+describe("decision 24: announce mode", () => {
+  test("announce mode records the assumption as announced, never asked", async () => {
+    const jev = mockJev({
+      route: { choice: "scout", p: 0.8 },
+      continuity: { choice: "new-task", p: 0.45 },
+      visual: { choice: "none", p: 0.9 },
+    })
+    const r = await routeTurn({ text: "hmm what about performance" }, session, {
+      rules: cfg,
+      jev,
+      askMode: "announce",
+      askContinuity: async (_brief, suggestion) => suggestion,
+    })
+    expect(r.continuity?.via).toBe("announced")
+    expect(r.continuity?.outcome).toBe("continue-same-phase") // in-progress task → suggestion is continue
+  })
+})

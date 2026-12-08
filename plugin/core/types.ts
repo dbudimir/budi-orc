@@ -56,6 +56,13 @@ export interface ContinuityConfig {
 }
 
 export interface RulesConfig {
+  /** How user questions are resolved when a decision is genuinely
+   *  ambiguous (decision 24): "announce" (default) proceeds on the
+   *  system's suggestion and announces the assumption in the turn —
+   *  no blocking question, because on the primary host the question
+   *  UI never renders; "form" restores the blocking ask for hosts
+   *  whose clients render forms. */
+  askMode?: "announce" | "form"
   continuity?: ContinuityConfig
   verbs: string[]
   uncertaintyWords: string[]
