@@ -11,6 +11,12 @@ import type { Decision, PromptContext, RouteOption, RulesConfig } from "./types"
 import { decideContinuity, askSuggestion, type ContinuityOutcome, type SessionState } from "./session"
 import { buildPacket, topProbability, type JevAnswers, type JevClient } from "./jev"
 
+/** Phase successors for continue-next-phase (decision 25). */
+export const PHASE_SUCCESSOR: Record<string, string> = {
+  planner: "executor",
+  scout: "planner",
+}
+
 export interface TurnDeps {
   rules: RulesConfig
   routes?: RouteOption[]
@@ -52,7 +58,10 @@ export async function routeTurn(
   // --- Continuity (04), before routing ---
   let continuity: TurnResult["continuity"]
   let contResult = session?.activeTask ? decideContinuity(session, ctx.text, deps.rules.continuity) : undefined
-  if (contResult && contResult.outcome !== "jev" && contResult.outcome !== "ask") {
+  // A weak reference (single shared content word) is held until
+  // Jev has spoken: a confident Jev new-task verdict overturns it.
+  const pendingWeak = contResult?.weak ? contResult : undefined
+  if (contResult && !pendingWeak && contResult.outcome !== "jev" && contResult.outcome !== "ask") {
     continuity = {
       outcome: contResult.outcome as ContinuityOutcome,
       signal: contResult.signal,
@@ -84,8 +93,19 @@ export async function routeTurn(
     }
   }
 
+  // --- Weak-reference veto (decision 25) ---
+  if (!continuity && pendingWeak) {
+    const ja = answers?.answers.continuity
+    if (ja && ja.choice === "new-task" && topProbability(ja) >= 0.7) {
+      continuity = { outcome: "new-task", signal: `jev overturned weak reference (${pendingWeak.signal})`, via: "jev" }
+      log(`WEAK REFERENCE OVERTURNED: ${pendingWeak.signal}; jev=new-task p=${topProbability(ja)}`)
+    } else {
+      continuity = { outcome: "continue-same-phase", signal: pendingWeak.signal, via: "rule" }
+    }
+  }
+
   // --- Resolve continuity from Jev / ask ---
-  if (!continuity && contResult) {
+  if (!continuity && contResult && !pendingWeak) {
     const ja = answers?.answers.continuity
     if (ja && topProbability(ja) >= gate) {
       continuity = { outcome: ja.choice as ContinuityOutcome, signal: `jev continuity p=${topProbability(ja)}`, via: "jev" }
@@ -101,10 +121,9 @@ export async function routeTurn(
       }
       // Only a real user answer is a tuning case / gold label. An
       // announced assumption is the system proceeding on its own
-      // suggestion — logged differently so the shadow review never
-      // mistakes it for user ground truth (decision 24).
-      if (announced) log(`continuity assumed: ${choice} (announced; suggestion was ${suggestion})`)
-      else log(`continuity tuning case: asked → ${choice}; prompt="${ctx.text.slice(0, 120)}"`)
+      // suggestion — the entry logs it (with the Jev lean); it must
+      // never be mistaken for user ground truth (decision 24).
+      if (!announced) log(`continuity tuning case: asked → ${choice}; prompt="${ctx.text.slice(0, 120)}"`)
     } else {
       const suggestion = askSuggestion(session!)
       continuity = {
@@ -117,11 +136,30 @@ export async function routeTurn(
 
   // Continue in the same phase short-circuits routing entirely (04):
   // same agent, same model, same locked catalog.
-  if (continuity?.outcome === "continue-same-phase" || continuity?.outcome === "continue-next-phase") {
+  if (continuity?.outcome === "continue-same-phase") {
     return {
       continuity,
       decision,
       finalRoute: session!.activeTask!.agent,
+      jevCalled: !!answers,
+      jevCostUsd: answers?.costUsd,
+      jevAnswers: answers,
+      visualRecommended: answers?.answers.visual?.choice === "capture",
+    }
+  }
+
+  // Next phase (decision 25): the task continues but its work moves
+  // to the phase successor — planner → executor, scout → planner —
+  // chosen deterministically (an approval prompt carries no routing
+  // content for rules or Jev to read). No successor (executor) →
+  // degrade to same-phase behavior. The entry actuates the switch:
+  // new model, new locked catalog, same task identity.
+  if (continuity?.outcome === "continue-next-phase") {
+    const successor = PHASE_SUCCESSOR[session!.activeTask!.agent]
+    return {
+      continuity,
+      decision,
+      finalRoute: successor ?? session!.activeTask!.agent,
       jevCalled: !!answers,
       jevCostUsd: answers?.costUsd,
       jevAnswers: answers,

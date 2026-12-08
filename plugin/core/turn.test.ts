@@ -128,3 +128,45 @@ describe("decision 24: announce mode", () => {
     expect(r.continuity?.outcome).toBe("continue-same-phase") // in-progress task → suggestion is continue
   })
 })
+
+describe("decision 25: weak-reference veto + phase successor", () => {
+  const plannerSession: SessionState = {
+    activeTask: { id: "t9", brief: "scope out multiple voices for the app menu", status: "in-progress", phase: "frontier", agent: "planner", model: "anthropic/claude-opus-5.5" },
+    catalogHash: "hash-p",
+    filesInPlay: [],
+    openLoops: [],
+  }
+
+  test("confident Jev new-task overturns a weak single-word reference", async () => {
+    const jev = mockJev({
+      route: { choice: "scout", p: 0.8 },
+      continuity: { choice: "new-task", p: 0.74 },
+      visual: { choice: "none", p: 0.9 },
+    })
+    const r = await routeTurn({ text: "where is the menu code again" }, plannerSession, { rules: cfg, jev })
+    expect(r.continuity?.outcome).toBe("new-task")
+    expect(r.continuity?.via).toBe("jev")
+  })
+
+  test("unsure Jev leaves the weak reference standing", async () => {
+    const jev = mockJev({
+      route: { choice: "scout", p: 0.8 },
+      continuity: { choice: "new-task", p: 0.5 },
+      visual: { choice: "none", p: 0.9 },
+    })
+    const r = await routeTurn({ text: "where is the menu code again" }, plannerSession, { rules: cfg, jev })
+    expect(r.continuity?.outcome).toBe("continue-same-phase")
+    expect(r.continuity?.via).toBe("rule")
+  })
+
+  test("plan approval routes to the phase successor (executor), task identity kept", async () => {
+    const jev = mockJev({
+      route: { choice: "planner", p: 0.59 },
+      continuity: { choice: "continue-same-phase", p: 0.9 },
+      visual: { choice: "none", p: 0.9 },
+    })
+    const r = await routeTurn({ text: "lets go with your recommendations" }, plannerSession, { rules: cfg, jev })
+    expect(r.continuity?.outcome).toBe("continue-next-phase")
+    expect(r.finalRoute).toBe("executor")
+  })
+})

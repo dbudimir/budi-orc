@@ -300,3 +300,29 @@ platform already has. They become settings, verified once during setup:
     Announced assumptions are logged as assumptions — never as
     gold labels for the shadow review. `askMode: "form"` restores
     blocking asks for hosts whose clients render forms.
+25. **Field fixes from the first real session log** (Dec 8, 2026;
+    the user's six-prompt ear-shot session, analyzed against lines
+    462–520 of his log). (a) Brief-vocabulary glue: briefs are full
+    sentences, so their ordinary English is now stopworded (what,
+    task, would, like, give, users, …); a continue decided on a
+    SINGLE shared content word is marked weak, and a confident Jev
+    new-task verdict (≥ 0.7) overturns it — the two prompts that
+    stayed glued to a planning task ("…what decisions we made",
+    "…moved to a new task") both reach Jev now and break free.
+    (b) Phases actuate: approving a plan (a phase-advance phrase
+    or a bare approval, planner tasks only) yields
+    continue-next-phase; routing assigns the deterministic
+    successor (planner → executor, scout → planner) and the entry
+    re-pins model + catalog on the SAME task — implementation no
+    longer runs on the frontier model. (c) Capture is wired: the
+    decision finally has an actuator (sidecar probed at load,
+    armed per task, run at turn end against the task's URL), and
+    an install without the sidecar degrades capture to skip with
+    the reason announced — no empty promises. (d) Task reports
+    refresh live each turn ("in progress") and finalize at close.
+    (e) The duplicate "jev cost" log line is gone (it made session
+    totals look doubled). Known remaining gap: a lookup question
+    inside an active task (Jev route: scout, 0.97) still runs on
+    the task's model and tools when continuity continues — detour
+    routing is a separate design question (cache cost of switching
+    away and back), not yet built.
