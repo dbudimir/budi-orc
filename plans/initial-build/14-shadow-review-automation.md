@@ -70,3 +70,42 @@ approval gate.
   diff, fixtures built from the logged cases, and a passing suite run.
 - A run over a log with no disagreements produces an empty report and
   no proposal — silence, not noise.
+
+## Completion record (Dec 7, 2026)
+
+**Status: Done.** 95/95 core tests. Built as a deterministic core
+(`plugin/core/review.ts`) plus a CLI (`tools/shadow-review/review.ts`)
+— the script pre-pass does the whole analysis; a scheduled agent
+(weekly cron or the ~200-prompt volume trigger, `--check-trigger`)
+runs the CLI and delivers the report. Dogfooding the drafting step
+through budi-orc itself remains possible but is not required for the
+loop to work, and keeping the analysis deterministic keeps verdicts
+auditable.
+
+**Enabling log changes (in this PR):** each prompt is now logged
+(truncated, local log only), continuity asks log the rule's
+suggestion and the active task's brief, and ask answers are logged
+as gold labels. Without the suggestion + brief, neither verdicts nor
+honest fixtures are possible — the first CLI run proved this: its
+receipt showed 0/3 fixture flips because an invented fixture context
+made the cases vacuous. Fixtures now reconstruct the logged
+situation.
+
+**Verified against the done-when list:**
+- Seeded log (planted rule bug ×3 labeled, planted Jev error ×1,
+  unlabeled route disagreements ×2) → clusters and verdicts match
+  the seed exactly: probable-rule-bug / probable-jev-error /
+  unresolvable-from-data. Calibration reported over labeled turns
+  only (4 labeled, Jev matched 3, mean stated probability 0.69).
+- The rule-bug proposal carries the config diff (add "scrap that"
+  to `continuity.explicitNewTask`), fixtures built from the three
+  logged cases, and a receipt: **fixtures flipped 3/3, core suite
+  PASSES**.
+- Empty log → empty report, no proposals. Volume trigger verified
+  via `--check-trigger` + watermark.
+
+**Hard limits held:** verdicts exist only where gold labels exist;
+proposals are drafted, never applied; promotions are not proposed
+as diffs at all. During development a proposal becomes a PR (this
+one is the pattern); in the shipped plugin it lands as a local
+proposal under `~/.local/share/budi-orc/reviews/`.

@@ -173,7 +173,7 @@ one key; it never enters this repo.
 | 11 | [Cache discipline validation](initial-build/11-cache-discipline.md) | 00 | Done (Dec 7, 2026) | Locked vs. changed catalog cache tokens, measured |
 | 12 | [Configure OpenRouter](initial-build/12-configure-openrouter.md) | 02 | Done (Dec 7, 2026) | Checklist verified by inspection; cost line in a real report |
 | 13 | End-to-end test | 00–12 | Done (Dec 7, 2026) |
-| 14 | [Shadow review automation](initial-build/14-shadow-review-automation.md) | 05, 13 | Not started | Agent-run review: seeded log → correct clusters + a proposal with passing fixtures |
+| 14 | Shadow review automation | 05, 13 | Done (Dec 7, 2026) |
 
 ## Working method
 
