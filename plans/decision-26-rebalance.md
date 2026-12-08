@@ -143,6 +143,16 @@ timed out → rules decide at every strength, as today, logged.
 1. Strong-tier overturn threshold: 0.85 proposed. Higher (0.9)
   trusts rules more; the field evidence (Jev's route record)
   suggests 0.85 is already conservative.
+  **Resolved Dec 8, 2026 — immaterial.** Three live S21 probes
+  of the strong tier landed at Jev new-task p=0.05 / 0.05 /
+  0.04: strong word overlap and Jev new-task confidence are
+  anticorrelated (the overlap is Jev's own strongest continuity
+  evidence), so no threshold in any plausible range ever binds.
+  The bar stays 0.85 as a safety valve; the tier's practical
+  function is evidence + visibility (decision 27's announce
+  note), with overturns living at the weak tier. S21 remains in
+  the scenario suite as a tripwire probe in case Jev's behavior
+  changes upstream.
 2. Should route get the flip in step 2, or should continuity run
   Jev-primary alone for a week of field data first? The spec is
   written so either order works.
