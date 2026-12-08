@@ -162,12 +162,14 @@ class Rig:
         turn; a turn's serving model is its last step's model.
         """
         _, r = self.call("GET", f"/api/session/{sid}/message")
-        msgs = r.get("data", [])
-        if len(msgs) > 1 and msgs[-1].get("cost") is None:
-            msgs = list(reversed(msgs))  # newest-first listing
+        msgs = list(reversed(r.get("data", [])))  # list is newest-first
         groups, cur = [], None
         for m in msgs:
-            if m.get("cost") is None and (m.get("payload") or {}).get("text") is not None:
+            # V2 list shape (probed Dec 8, 2026): a user message carries its
+            # text at the TOP level ({id, text, time, type}); assistant steps
+            # carry cost/model. (The prompt POST response wraps it in
+            # payload.text instead — different shape, same endpoint family.)
+            if m.get("cost") is None and m.get("text") is not None:
                 cur = []
                 groups.append(cur)
             elif m.get("cost") is not None and cur is not None:

@@ -166,12 +166,13 @@ def served_by_prompt(h, sid):
     last step's model.
     """
     _, r = h.call("GET", f"/api/session/{sid}/message")
-    msgs = r.get("data", [])
-    if len(msgs) > 1 and msgs[-1].get("cost") is None:
-        msgs = list(reversed(msgs))  # newest-first listing
+    msgs = list(reversed(r.get("data", [])))  # list is newest-first
     groups, cur = [], None
     for m in msgs:
-        if m.get("cost") is None and (m.get("payload") or {}).get("text") is not None:
+        # V2 list shape (probed Dec 8, 2026): a user message carries its
+        # text at the TOP level ({id, text, time, type}); assistant steps
+        # carry cost/model.
+        if m.get("cost") is None and m.get("text") is not None:
             cur = []
             groups.append(cur)
         elif m.get("cost") is not None and cur is not None:
