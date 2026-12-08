@@ -50,3 +50,9 @@ Expected flow, exactly as the parent plan's diagram shows:
   keeps its task and catalog hash; log lines from two different
   project directories land in the one central file with correct
   project tags.
+- **Log growth (measured Dec 7, 2026):** a live turn logs ~850 bytes
+  (the Jev answers JSON is the longest line, ~560 B). At a heavy
+  100 prompts/day that is ~2.5 MB/month, ~30 MB/year of plain text —
+  no rotation needed for size alone, but the writer rolls monthly
+  (`budi-orc-YYYY-MM.log`) so files stay greppable and archivable, and
+  old months compress ~10:1 if the user ever cares.
