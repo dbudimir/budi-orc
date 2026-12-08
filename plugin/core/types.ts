@@ -66,6 +66,10 @@ export interface RulesConfig {
    *  UI never renders; "form" restores the blocking ask for hosts
    *  whose clients render forms. */
   askMode?: "announce" | "form"
+  /** Decision 26: the Jev confidence required to overturn a
+   *  rule-decided continuity continue, by rule strength. Tuning is
+   *  a config edit, never a code release. */
+  jevAuthority?: { weakOverturn?: number; strongOverturn?: number }
   continuity?: ContinuityConfig
   verbs: string[]
   uncertaintyWords: string[]

@@ -100,5 +100,9 @@
       "implement it",
       "build it"
     ]
+  },
+  "jevAuthority": {
+    "weakOverturn": 0.7,
+    "strongOverturn": 0.85
   }
 }

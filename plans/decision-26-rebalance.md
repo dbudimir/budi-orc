@@ -1,8 +1,10 @@
 # Decision 26 (DRAFT): Rebalance rules and Jev
 
-Status: draft for the user's review, Dec 8 2026. Builds on decision
-25 (PR #26), whose weak-reference veto is the first instance of the
-pattern this spec generalizes. No implementation until approved.
+Status: approved Dec 8 2026 with the proposed defaults (strong
+bar 0.85; continuity first, route flip after field data). Step 1
+(continuity strong-tier veto) implemented in PR #28; steps 2–3
+pending. Builds on decision 25 (PR #26), whose weak-reference
+veto is the first instance of the pattern this spec generalizes.
 
 ## Why
 
