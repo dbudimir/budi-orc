@@ -23,14 +23,16 @@ export function authStorePaths(env: Record<string, string | undefined>): string[
   return paths
 }
 
-/** Extract the OpenRouter key from an auth.json document, if present
- *  and shaped like a key. Never throws. */
+/** Extract the OpenRouter key from an auth.json document, if present.
+ *  The entry lives under the "openrouter" provider key, which is the
+ *  real validation — no prefix check (key formats change; a stored
+ *  provider credential of plausible shape is the key). Never throws. */
 export function keyFromAuthStore(jsonText: string): string | undefined {
   try {
     const parsed = JSON.parse(jsonText)
     const entry = parsed?.openrouter
     const key = typeof entry === "string" ? entry : entry?.key
-    return typeof key === "string" && key.startsWith("sk-or-") ? key : undefined
+    return typeof key === "string" && key.length >= 10 && !/\s/.test(key) ? key : undefined
   } catch {
     return undefined
   }

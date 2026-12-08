@@ -59,9 +59,11 @@ down the work.
   recommended setup is a *dedicated* key for the plugin with a
   **monthly spend limit** set in the OpenRouter dashboard (key
   limits are per key and are the budget guardrail).
-- `OPENROUTER_API_KEY` exported in the shell that launches
-  `opencode`. OpenCode's own calls can use a `/connect`-stored key,
-  but the plugin's Jev calls read the environment variable only.
+- A key reachable by the plugin. It resolves in this order:
+  `OPENROUTER_API_KEY` exported in the shell that launches
+  `opencode`, then the key OpenCode stored via `/connect`
+  (`~/.local/share/opencode/auth.json`). Either route feeds both
+  OpenCode's model calls and the plugin's Jev calls.
 - Optional, for visual capture: Node + `playwright-core` and a
   Chromium (installed via `./install.sh --with-capture`).
 
@@ -76,14 +78,27 @@ export OPENROUTER_API_KEY="sk-or-..."   # your dedicated, capped key
 ./install.sh --with-capture   # add visual-capture deps
 ```
 
-The installer checks your OpenCode version, warns if the key is
-missing, and writes a one-line shim that re-exports the plugin from
-the clone — so `git pull` is the whole upgrade path, and there is
-exactly one copy of the config (this clone's `config/`).
+The installer checks your OpenCode version, warns if no key is
+reachable, and writes a one-line shim that re-exports the plugin
+from the clone — so `git pull` is the whole upgrade path, and
+there is exactly one copy of the config (this clone's `config/`).
 
-Verify: launch `opencode`, ask a question, then check the central
-log at `~/.local/share/budi-orc/budi-orc-YYYY-MM.log` for
-`budi-orc loaded; jev=live (shadow mode)` and route lines.
+Two things worth knowing about the shim:
+
+- **It embeds this clone's absolute path**, so a project shim is
+  machine-local — don't commit it to a repo other people clone;
+  each machine installs its own.
+- **Re-running is tidy:** an identical shim is left untouched, and
+  a changed one is backed up under
+  `~/.local/share/budi-orc/installer-backups/` — never inside the
+  plugins directory, where a loader might pick backups up. (If an
+  older installer left `.backup.*` files next to your shim, delete
+  them; they're inert but don't belong there.)
+
+Verify any time with `./install.sh --check` (shim current, key
+resolvable, capture deps and browser present). At runtime, check
+the central log at `~/.local/share/budi-orc/budi-orc-YYYY-MM.log`
+for `budi-orc loaded; jev=live (shadow mode)` and route lines.
 
 ## Layout
 

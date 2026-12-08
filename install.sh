@@ -4,11 +4,19 @@
 #   ./install.sh                  install for all projects (global shim)
 #   ./install.sh --project <dir>  install into one project only
 #   ./install.sh --with-capture   also install the visual-capture deps
+#   ./install.sh --check          verify an existing install, change nothing
 #
 # The plugin itself stays in this clone; the installer writes a
 # one-line shim that re-exports it, so `git pull` in the clone is the
 # whole upgrade path and /tier picks keep writing to this clone's
 # config/models.json.
+#
+# Re-running is safe: an identical shim is left untouched, and a
+# changed one is backed up OUTSIDE the plugins directory (under
+# ~/.local/share/budi-orc/installer-backups/) so the loader never
+# sees backup files. Note the shim embeds this clone's absolute
+# path — a project shim is machine-local; do not commit it to a
+# shared repo.
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -16,15 +24,47 @@ PINNED_VERSION="$(cat "${SCRIPT_DIR}/tools/opencode-v2-version.txt" 2>/dev/null 
 MODE="global"
 PROJECT_DIR=""
 WITH_CAPTURE=0
+CHECK=0
 
 while [ $# -gt 0 ]; do
   case "$1" in
     --project) MODE="project"; PROJECT_DIR="${2:?--project needs a directory}"; shift 2 ;;
     --with-capture) WITH_CAPTURE=1; shift ;;
-    -h|--help) grep '^#' "$0" | head -12; exit 0 ;;
+    --check) CHECK=1; shift ;;
+    -h|--help) grep '^#' "$0" | head -22; exit 0 ;;
     *) echo "unknown argument: $1" >&2; exit 2 ;;
   esac
 done
+
+if [ "${MODE}" = "project" ]; then
+  PLUGIN_DIR="${PROJECT_DIR}/.opencode/plugins"
+else
+  PLUGIN_DIR="${HOME}/.config/opencode/plugins"
+fi
+SHIM="${PLUGIN_DIR}/budi-orc.ts"
+EXPECTED_SHIM="export { default } from \"${SCRIPT_DIR}/plugin/budi-orc\""
+
+browser_path() {
+  local c
+  for c in \
+    "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" \
+    "/Applications/Chromium.app/Contents/MacOS/Chromium" \
+    "$(command -v chromium 2>/dev/null || true)" \
+    "$(command -v chromium-browser 2>/dev/null || true)" \
+    "$(command -v google-chrome 2>/dev/null || true)"; do
+    [ -n "$c" ] && [ -x "$c" ] && { echo "$c"; return 0; }
+  done
+  if ls "${HOME}/.cache/ms-playwright/" 2>/dev/null | grep -q "^chromium"; then
+    echo "playwright cache (~/.cache/ms-playwright)"; return 0
+  fi
+  [ -n "${PLAYWRIGHT_CHROMIUM_PATH:-}" ] && { echo "${PLAYWRIGHT_CHROMIUM_PATH}"; return 0; }
+  return 1
+}
+
+auth_store_key() {
+  local store="${XDG_DATA_HOME:-${HOME}/.local/share}/opencode/auth.json"
+  [ -f "$store" ] && grep -q '"openrouter"' "$store"
+}
 
 echo "budi-orc installer (plugin for OpenCode V2, pinned ${PINNED_VERSION})"
 echo ""
@@ -47,45 +87,80 @@ case "${OC_VERSION}" in
 esac
 
 # --- 2. OpenRouter key check ----------------------------------------------
-if [ -z "${OPENROUTER_API_KEY:-}" ]; then
-  echo "WARNING: OPENROUTER_API_KEY is not set in this shell."
-  echo "OpenCode can store a key via /connect, but the plugin's Jev calls"
-  echo "read the key from this environment variable only. For full"
-  echo "functionality, use a dedicated OpenRouter key with a monthly"
-  echo "limit and export it before launching opencode:"
-  echo "  export OPENROUTER_API_KEY=\"sk-or-...\""
-else
+# The plugin resolves the key in this order: OPENROUTER_API_KEY, then
+# the key OpenCode stored via /connect (~/.local/share/opencode/
+# auth.json). Either one is enough.
+if [ -n "${OPENROUTER_API_KEY:-}" ]; then
   echo "ok: OPENROUTER_API_KEY is set (Jev shadow routing can run)"
+elif auth_store_key; then
+  echo "ok: no env key, but OpenCode has an OpenRouter key stored (/connect) — the plugin will use it"
+else
+  echo "WARNING: no OpenRouter key found (env var unset, nothing stored by /connect)."
+  echo "Add one either way:"
+  echo "  - run /connect inside opencode and choose OpenRouter, or"
+  echo "  - export OPENROUTER_API_KEY=\"sk-or-...\" before launching opencode."
+  echo "A dedicated key with a monthly limit is recommended either way."
+fi
+
+# --- --check mode: report and exit -----------------------------------------
+if [ "${CHECK}" = "1" ]; then
+  echo ""
+  echo "check:"
+  if [ -f "${SHIM}" ] && [ "$(cat "${SHIM}")" = "${EXPECTED_SHIM}" ]; then
+    echo "  ok: shim present and current (${SHIM})"
+  elif [ -f "${SHIM}" ]; then
+    echo "  STALE: shim exists but does not match this clone — re-run the installer"
+  else
+    echo "  MISSING: no shim at ${SHIM} — run the installer first"
+  fi
+  if [ -d "${SCRIPT_DIR}/tools/capture/node_modules/playwright-core" ]; then
+    echo "  ok: capture deps installed"
+  else
+    echo "  note: capture deps not installed (only needed for visual capture; --with-capture)"
+  fi
+  if B="$(browser_path)"; then
+    echo "  ok: browser for capture: ${B}"
+  else
+    echo "  note: no Chromium/Chrome found for capture (install Chrome, or: npx playwright-core install chromium)"
+  fi
+  exit 0
 fi
 
 # --- 3. Write the shim ------------------------------------------------------
-if [ "${MODE}" = "project" ]; then
-  PLUGIN_DIR="${PROJECT_DIR}/.opencode/plugins"
-else
-  PLUGIN_DIR="${HOME}/.config/opencode/plugins"
-fi
 mkdir -p "${PLUGIN_DIR}"
-SHIM="${PLUGIN_DIR}/budi-orc.ts"
-if [ -e "${SHIM}" ]; then
-  cp "${SHIM}" "${SHIM}.backup.$(date +%Y%m%d_%H%M%S)"
-  echo "existing shim backed up"
+if [ -f "${SHIM}" ] && [ "$(cat "${SHIM}")" = "${EXPECTED_SHIM}" ]; then
+  echo "ok: shim already current at ${SHIM} (no backup needed)"
+else
+  if [ -e "${SHIM}" ]; then
+    BACKUP_DIR="${HOME}/.local/share/budi-orc/installer-backups"
+    mkdir -p "${BACKUP_DIR}"
+    cp "${SHIM}" "${BACKUP_DIR}/$(basename "${PLUGIN_DIR}")-budi-orc.ts.backup.$(date +%Y%m%d_%H%M%S)"
+    echo "existing shim backed up to ${BACKUP_DIR} (outside the plugins dir)"
+  fi
+  printf '%s\n' "${EXPECTED_SHIM}" > "${SHIM}"
+  echo "ok: shim written to ${SHIM}"
 fi
-printf 'export { default } from "%s/plugin/budi-orc"\n' "${SCRIPT_DIR}" > "${SHIM}"
-echo "ok: shim written to ${SHIM}"
 echo "    -> ${SCRIPT_DIR}/plugin/budi-orc"
 
 # --- 4. Optional: visual capture dependencies -------------------------------
 if [ "${WITH_CAPTURE}" = "1" ]; then
   echo "installing visual-capture dependencies (playwright-core)..."
   (cd "${SCRIPT_DIR}/tools/capture" && npm install --no-audit --no-fund >/dev/null)
-  echo "ok: capture deps installed. The sidecar also needs a Chromium:"
-  echo "    a Playwright-managed build (~/.cache/ms-playwright) or"
-  echo "    PLAYWRIGHT_CHROMIUM_PATH pointing at a Chrome/Chromium binary."
+  echo "ok: capture deps installed"
+  if B="$(browser_path)"; then
+    echo "ok: browser for capture: ${B}"
+  else
+    echo "WARNING: capture deps installed but NO browser was found." >&2
+    echo "Capture will fail until one exists. Either:" >&2
+    echo "  - install Google Chrome (the sidecar finds it automatically), or" >&2
+    echo "  - (cd tools/capture && npx playwright-core install chromium), or" >&2
+    echo "  - set PLAYWRIGHT_CHROMIUM_PATH to a Chrome/Chromium binary." >&2
+  fi
 fi
 
 echo ""
-echo "Done. Verify after launching opencode:"
-echo "  1. Ask any question in a project; routing should just happen."
-echo "  2. Check the central log: ~/.local/share/budi-orc/budi-orc-$(date +%Y-%m).log"
-echo "     Look for 'budi-orc loaded; jev=live (shadow mode)' and route lines."
-echo "  3. Try /tier to see the model tiers and pools."
+echo "Done. Verify any time with:  ./install.sh --check"
+echo "After launching opencode, check the central log:"
+echo "  ~/.local/share/budi-orc/budi-orc-$(date +%Y-%m).log"
+echo "Look for 'budi-orc loaded; jev=live (shadow mode)' and route lines."
+echo "Try /tier to see the model tiers and pools."
