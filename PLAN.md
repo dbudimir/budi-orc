@@ -372,3 +372,25 @@ platform already has. They become settings, verified once during setup:
     are still extracted from the full text (a dump's paths
     genuinely are in play). Prompts without a paste are
     unchanged; an all-paste prompt falls back to its head.
+29. **Warn-and-detour: the ratchet** (Dec 8, 2026, the user's
+    mechanism pick). A manual escalation (an @mention to a
+    higher tier, or an explicit model pick) otherwise strands
+    every later follow-up on the expensive model — trivial
+    questions included — because continuations never re-route
+    and a user-selected task is never switched. When a follow-
+    up's standalone route is a CHEAPER tier than the current
+    task's tier, the plugin announces the switch in the prompt
+    note ("switching to Haiku for this question — back to Opus
+    for the task after"), dispatches that one turn on the
+    cheaper model with that tier's bundle, and the next
+    on-task prompt returns to the task's model. Never a
+    blocking ask; never detour below the tier the follow-up's
+    own work needs (an edit detours to workhorse, not scout).
+    Cache shape, from the measured discipline: switches happen
+    only at prompt boundaries; the detour turn pays its own
+    model's cache write (cheap tier, amortized over the
+    lookup's steps); the return reads the escalated model's
+    still-warm cache (5-minute TTL) plus a small write for the
+    appended exchange. Spec scenarios S24 (@mention path) and
+    S25 (explicit-pick path) in plans/decision-scenarios.md;
+    A/B profile 4 prices the trap against plain OpenCode.
