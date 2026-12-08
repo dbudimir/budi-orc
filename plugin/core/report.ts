@@ -18,6 +18,31 @@ export function formatCostLine(u: UsageEvent, model?: string): string {
   )
 }
 
+/** Assemble a completed task's report (13): route chain, decisions,
+ *  visual outcome, and the session cost ledger at close. */
+export function buildTaskReport(input: {
+  brief: string
+  route: string
+  tier: string
+  model: string
+  catalogHash?: string
+  visual?: string
+  costLine: string
+  shadowNote?: string
+}): string {
+  const lines = [
+    `# Task report`,
+    ``,
+    `- **Task:** ${input.brief}`,
+    `- **Route:** ${input.route} → tier ${input.tier} → ${input.model}`,
+    `- **Tool catalog:** ${input.catalogHash ?? "unrestricted"}`,
+    `- **Visual capture:** ${input.visual ?? "not decided"}`,
+    `- **Cost (session ledger at close):** ${input.costLine}`,
+  ]
+  if (input.shadowNote) lines.push(`- **Shadow mode:** ${input.shadowNote}`)
+  return lines.join("\n") + "\n"
+}
+
 /** Accumulates usage events per session for the task report. */
 export class CostLedger {
   private bySession = new Map<string, UsageEvent & { steps: number }>()

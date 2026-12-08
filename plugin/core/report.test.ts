@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test"
-import { CostLedger, formatCostLine } from "./report"
+import { buildTaskReport, CostLedger, formatCostLine } from "./report"
 
 describe("12 cost line", () => {
   test("formats a one-line token + cost note", () => {
@@ -20,5 +20,20 @@ describe("12 cost line", () => {
     expect(t.steps).toBe(2)
     expect(t.cost).toBeCloseTo(0.0015)
     expect(l.totalLine("s1")).toContain("session total")
+  })
+})
+
+describe("buildTaskReport (13)", () => {
+  test("report carries route chain, catalog, visual outcome, and cost", () => {
+    const r = buildTaskReport({
+      brief: "add a dark-mode toggle to the settings page",
+      route: "executor", tier: "workhorse", model: "anthropic/claude-sonnet-5.5",
+      catalogHash: "cat-abc", visual: "capture",
+      costLine: "cost line: model · in 100 · out 50 · cache read 10 · cache write 0 · $0.001000 · steps 2 (session total)",
+    })
+    expect(r).toContain("add a dark-mode toggle")
+    expect(r).toContain("executor → tier workhorse → anthropic/claude-sonnet-5.5")
+    expect(r).toContain("Visual capture:** capture")
+    expect(r).toContain("$0.001000")
   })
 })

@@ -1,25 +1,31 @@
 // budi-orc plugin entry (OpenCode V2). Wires the host-neutral core to
-// the OpenCode adapter. Each turn (subtasks 03+04+05): continuity is
-// decided first (deterministic signals, then the Jev continuity
-// question, then — on genuine ambiguity — the user is asked via the
-// form hold); routing runs the deterministic rules with Jev in shadow
-// mode (one Jev call per non-explicit prompt carries route +
-// continuity + visual questions; rule decisions win, disagreements are
-// logged). Rule/Jev routes switch the session to the tier's pinned
-// model from config/models.json.
+// the OpenCode adapter. Each turn (03+04+05): continuity is decided
+// first (deterministic signals, then the Jev continuity question,
+// then — on genuine ambiguity — the user is asked via the form hold);
+// routing runs the deterministic rules with Jev in shadow mode (one
+// Jev call per non-explicit prompt carries route + continuity +
+// visual questions; rule decisions win, disagreements are logged).
+// Subtask 13 adds: the central log + persisted session state
+// (decision 21), the /tier commands (decision 20), the visual
+// capture ask on new visual tasks (09), and a report file per
+// completed task.
 
 import { Plugin } from "@opencode/plugin"
-import { appendFileSync } from "node:fs"
+import { mkdirSync, writeFileSync } from "node:fs"
+import { join } from "node:path"
 import { routeTurn } from "./core/turn"
 import { beginTask, type SessionState } from "./core/session"
 import { OpenRouterJevClient } from "./core/jev"
 import { catalogFor, catalogHash, chooseBundle } from "./core/pruning"
-import { CostLedger, formatCostLine } from "./core/report"
+import { buildTaskReport, CostLedger, formatCostLine } from "./core/report"
+import { decideVisual } from "./core/visual"
+import { appendCentralLog, dataDir, loadSessions, saveSessions } from "./core/store"
+import { applyTierPick, formatTierSummary, parseTierArg, TIER_NAMES, type ModelsConfig } from "./core/tiers"
 import { createOpenCodeAdapter } from "./adapters/opencode"
 import type { RulesConfig } from "./core/types"
 
 const root = new URL("../", import.meta.url)
-const models = await Bun.file(new URL("config/models.json", root)).json()
+let models = (await Bun.file(new URL("config/models.json", root)).json()) as ModelsConfig
 const rules = (await Bun.file(new URL("config/rules.json", root)).json()) as RulesConfig
 
 const ROUTE_TIER: Record<string, string> = { executor: "workhorse", scout: "scout", planner: "frontier" }
@@ -27,10 +33,20 @@ const ROUTE_TIER: Record<string, string> = { executor: "workhorse", scout: "scou
 export default Plugin.define({
   id: "budi-orc",
   setup(ctx) {
-    const log = (m: string) =>
-      appendFileSync(`${ctx.location.directory}/budi-orc.log`, `${new Date().toISOString()} ${m}\n`)
+    const project = ctx.location.directory
+    const log = (m: string) => appendCentralLog(m, project)
     const adapter = createOpenCodeAdapter(ctx, log)
-    const sessions = new Map<string, SessionState>()
+    const sessions = new Map<string, SessionState>(Object.entries(loadSessions()))
+    // Each session keeps the models snapshot from its first prompt, so
+    // a /tier pick applies to NEW sessions only (clean boundary, 11).
+    const sessionModels = new Map<string, ModelsConfig>()
+    const persist = () => {
+      try {
+        saveSessions(Object.fromEntries(sessions))
+      } catch (e) {
+        log(`session persist failed: ${String(e).slice(0, 120)}`)
+      }
+    }
     const ledger = new CostLedger()
     adapter.onUsage((u) => {
       ledger.add(u)
@@ -38,19 +54,75 @@ export default Plugin.define({
     })
     const jevKey = process.env.OPENROUTER_API_KEY
     const jev = jevKey ? new OpenRouterJevClient(jevKey) : undefined
-    log(`budi-orc loaded; jev=${jev ? "live (shadow mode)" : "not configured"}; capabilities ${JSON.stringify(adapter.capabilities)}`)
+    log(`budi-orc loaded; jev=${jev ? "live (shadow mode)" : "not configured"}; sessions restored: ${sessions.size}; capabilities ${JSON.stringify(adapter.capabilities)}`)
+
+    // /tier commands (decision 20): overview + pool picker via the
+    // session form; the pick writes config and applies next session.
+    const anyCtx = ctx as any
+    if (typeof anyCtx.command?.transform === "function") {
+      anyCtx.command
+        .transform((editor: any) => {
+          editor.add({
+            name: "tier",
+            description: "Show model tiers, or pick a tier's active model from its pool: /tier [scout|workhorse|frontier]",
+            execute: async (inv: any) => {
+              const sessionID: string = inv.sessionID
+              const argText =
+                typeof inv.prompt?.text === "string"
+                  ? inv.prompt.text
+                  : Array.isArray(inv.prompt?.parts)
+                    ? inv.prompt.parts.map((x: any) => x?.text ?? "").join(" ")
+                    : ""
+              let tier = parseTierArg(argText)
+              if (!tier) {
+                const picked = await adapter.holdAndAsk(
+                  sessionID,
+                  `Model tiers (active applies to new sessions):\n${formatTierSummary(models)}\nWhich tier do you want to change?`,
+                  TIER_NAMES.map((n) => ({ value: n, label: n })),
+                )
+                tier = TIER_NAMES.includes(picked ?? "") ? (picked as string) : undefined
+                if (!tier) return
+              }
+              const t = models.tiers[tier]
+              const pick = await adapter.holdAndAsk(
+                sessionID,
+                `${tier}: active is ${t.active}. Pick the new active model from the pool (applies to new sessions):`,
+                t.pool.map((s) => ({ value: s, label: s })),
+              )
+              if (!pick) return
+              const result = applyTierPick(models, tier, pick)
+              if (!result.ok) {
+                log(`tier pick refused: ${result.reason}`)
+                return
+              }
+              models = result.models
+              await Bun.write(new URL("config/models.json", root), JSON.stringify(models, null, 2) + "\n")
+              log(`tier ${tier} active → ${pick} (written to config/models.json; applies to new sessions)`)
+            },
+          })
+        })
+        .catch((e: unknown) => log(`command registration failed: ${String(e).slice(0, 160)}`))
+    } else {
+      log("command domain unavailable in this host — /tier not registered")
+    }
 
     adapter.onPrompt(async (p) => {
+      const sessionModelsSnapshot = sessionModels.get(p.sessionID) ?? models
+      if (!sessionModels.has(p.sessionID)) sessionModels.set(p.sessionID, models)
       const session = sessions.get(p.sessionID)
       const result = await routeTurn({ text: p.text }, session, {
         rules,
         jev,
         log,
         askContinuity: async (brief, suggestion, lean) => {
-          const answer = await adapter.holdAndAsk(p.sessionID, {
-            question: `Continue the current task ("${brief.slice(0, 80)}") or start a new task?${lean ? ` Jev leans: ${lean}.` : ""} Suggested: ${suggestion}.`,
-            options: ["continue", "new-task"],
-          })
+          const answer = await adapter.holdAndAsk(
+            p.sessionID,
+            `Continue the current task ("${brief.slice(0, 80)}") or start a new task?${lean ? ` Jev leans: ${lean}.` : ""} Suggested: ${suggestion}.`,
+            [
+              { value: "continue", label: "continue" },
+              { value: "new-task", label: "new-task" },
+            ],
+          )
           return answer === "new-task" ? "new-task" : "continue"
         },
       })
@@ -64,14 +136,62 @@ export default Plugin.define({
       const continuing = result.continuity?.outcome.startsWith("continue")
       if (continuing && session?.activeTask) {
         log(`continuing: ${session.activeTask.agent} · ${session.activeTask.model} · catalog locked (${session.catalogHash})`)
+        persist()
         return { text: p.text }
       }
 
-      // New task (or first prompt): apply the routed tier pin, and lock
-      // the phase's tool bundle (06) — chosen once, never re-picked per turn.
+      // A new task closes the previous one: write its report (13).
+      if (session?.activeTask) {
+        try {
+          const dir = join(dataDir(), "reports")
+          mkdirSync(dir, { recursive: true })
+          writeFileSync(
+            join(dir, `${session.activeTask.id}.md`),
+            buildTaskReport({
+              brief: session.activeTask.brief,
+              route: session.activeTask.agent,
+              tier: session.activeTask.phase,
+              model: session.activeTask.model,
+              catalogHash: session.catalogHash,
+              visual: session.activeTask.visual,
+              costLine: ledger.totalLine(p.sessionID, session.activeTask.model) ?? "no usage recorded",
+            }),
+          )
+          log(`task report written for ${session.activeTask.id}`)
+        } catch (e) {
+          log(`task report failed: ${String(e).slice(0, 120)}`)
+        }
+      }
+
+      // New task: visual decision (09) — ask before capturing.
+      const vd = decideVisual({
+        filesInPlay: session?.filesInPlay ?? [],
+        prompt: p.text,
+        hasDevServer: false,
+        route: result.finalRoute,
+        explicit: (result.decision as { visual?: boolean }).visual,
+        jevRecommendation: result.visualRecommended ? "capture" : undefined,
+      })
+      let visual: string | undefined
+      if (vd.capture === "yes") visual = "capture"
+      else if (vd.capture === "no") visual = vd.applicability === "visual" ? "skip" : undefined
+      else {
+        const answer = await adapter.holdAndAsk(
+          p.sessionID,
+          "This looks like visual work. Capture screenshots/video of the result for you to verify? (capture-for-user — no designer loop unless you approve one)",
+          [
+            { value: "capture", label: "capture" },
+            { value: "skip", label: "skip" },
+          ],
+        )
+        visual = answer === "capture" ? "capture" : "skip"
+        log(`visual ${visual} (user asked)`)
+      }
+
+      // Apply the routed tier pin and lock the phase's bundle (06).
       const tier = ROUTE_TIER[result.finalRoute]
       if (tier) {
-        const slug = models.tiers[tier].active as string
+        const slug = sessionModelsSnapshot.tiers[tier].active as string
         log(`route ${result.finalRoute} → tier ${tier} → ${slug}`)
         try {
           await adapter.switchModel(p.sessionID, "openrouter", slug)
@@ -85,16 +205,18 @@ export default Plugin.define({
         })
         log(`bundle ${bundleChoice.bundle} via ${bundleChoice.via} (${bundleChoice.reason})`)
         adapter.restrictTools(p.sessionID, catalogFor(bundleChoice.bundle))
-        sessions.set(
-          p.sessionID,
-          beginTask(session ?? { filesInPlay: [], openLoops: [] }, p.text, tier, result.finalRoute, slug, catalogHash(bundleChoice.bundle)),
-        )
+        const next = beginTask(session ?? { filesInPlay: [], openLoops: [] }, p.text, tier, result.finalRoute, slug, catalogHash(bundleChoice.bundle))
+        if (next.activeTask && visual) next.activeTask.visual = visual
+        sessions.set(p.sessionID, next)
       } else {
         log(`route ${result.finalRoute} — no tier pin (explicit or user-selected); dispatching as-is`)
         if (result.decision.kind !== "explicit") {
-          sessions.set(p.sessionID, beginTask(session ?? { filesInPlay: [], openLoops: [] }, p.text, "user", result.finalRoute, "user-selected", "catalog:user"))
+          const next = beginTask(session ?? { filesInPlay: [], openLoops: [] }, p.text, "user", result.finalRoute, "user-selected", "catalog:user")
+          if (next.activeTask && visual) next.activeTask.visual = visual
+          sessions.set(p.sessionID, next)
         }
       }
+      persist()
       return { text: p.text }
     })
   },
