@@ -209,10 +209,109 @@ export function askSuggestion(state: SessionState): "continue" | "new-task" {
   return state.activeTask?.status === "reported" ? "new-task" : "continue"
 }
 
+/** Is this line plausibly authored prose (vs machine output)?
+ *  Prose: reasonably short, several real words, mostly letters.
+ *  Stack frames, test-runner markers, JSON and log lines fail it. */
+function isProseLine(line: string): boolean {
+  const t = line.trim()
+  if (!t || t.length > 300) return false
+  // Machine shapes first: stack frames are full of alphabetic
+  // tokens and pass a naive word test, so reject them (and
+  // call-site coordinates, error banners, runner glyphs) by form.
+  if (/^\s*at\s/.test(line)) return false
+  if (/:\d+:\d+/.test(t)) return false
+  if (/^\S+:\d+$/.test(t)) return false // path:line with no spaces (dump header lines)
+  if (/^error:/i.test(t)) return false
+  if (/^[ℹ✖✔⚠]/.test(t)) return false
+  const words = t.match(/[A-Za-z][A-Za-z'-]*/g) ?? []
+  if (words.length < 3) return false
+  const letters = words.join("").length
+  return letters >= t.replace(/\s/g, "").length * 0.45
+}
+
+/** Derive a task brief from the user's AUTHORED lines (Dec 8,
+ *  2026 — the S22 finding). A paste-first prompt (an incident
+ *  report, a stack dump) otherwise makes the brief the paste
+ *  verbatim, and continuity then matches on machine boilerplate
+ *  (node, module, package, json…) instead of the user's words:
+ *  dumps resemble each other, so the wrong things glue and the
+ *  right things split.
+ *
+ *  The paste is found POSITIONALLY, not line-by-line: machines
+ *  write English too — node wraps its warnings into grammatical
+ *  paragraphs that pass any per-line prose test, and the
+ *  paragraph can precede the structured output in the stream
+ *  (both failure shapes seen in live S22 verification). So the
+ *  paste is anchored on the machine-shaped cluster and expanded
+ *  over prose lines contiguous with it — only a blank line
+ *  marks where the user's own writing resumes — and the
+ *  authored blocks outside are capped at ~240 chars each.
+ *  Fenced blocks
+ *  are stripped first. The FULL prompt still goes to the model
+ *  untouched, and named files are still extracted from the full
+ *  text (a dump's file paths genuinely are in play). Prompts
+ *  with no paste are returned unchanged; an all-paste prompt
+ *  falls back to its head. */
+export function deriveBrief(text: string): string {
+  const noFences = text.replace(/```[\s\S]*?(```|$)/g, "\n")
+  const hadFences = noFences !== text
+  const lines = noFences.split("\n")
+  const prose = lines.map(isProseLine)
+  const machine = lines.map((l, i) => l.trim() !== "" && !prose[i])
+  // The machine cluster: first machine-shaped line with ≥2 more
+  // in the next four lines, and the symmetric last one.
+  let start = -1
+  let end = -1
+  for (let i = 0; i < lines.length; i++) {
+    if (machine[i] && machine.slice(i + 1, i + 5).filter(Boolean).length >= 2) {
+      start = i
+      break
+    }
+  }
+  for (let i = lines.length - 1; i >= 0; i--) {
+    if (machine[i] && machine.slice(Math.max(0, i - 4), i).filter(Boolean).length >= 2) {
+      end = i + 1
+      break
+    }
+  }
+  if (start === -1 || end === -1) {
+    // No paste body detected: unchanged, unless fences were
+    // stripped — then keep the prose that surrounded them.
+    if (!hadFences) return text
+    const kept = lines.filter((_, i) => prose[i]).join(" ").replace(/\s+/g, " ").trim()
+    return kept || text.slice(0, 200).trim()
+  }
+  // Expand the paste over prose lines CONTIGUOUS with the
+  // cluster (no blank line between): machine output begins and
+  // ends with prose-shaped text (the wrapped warning paragraph
+  // precedes the structured output in the stream), and only a
+  // blank line marks where the user's own writing resumes.
+  while (start > 0 && prose[start - 1]) start--
+  while (end < lines.length && prose[end]) end++
+  // What remains outside is authored — but keep the brief brief:
+  // each outside block (lead-in, tail) is capped at ~240 chars
+  // of whole lines.
+  const cappedBlock = (idxs: number[]): string[] => {
+    const out: string[] = []
+    let chars = 0
+    for (const i of idxs) {
+      if (!prose[i]) continue
+      chars += lines[i].trim().length
+      if (chars > 240 && out.length > 0) break
+      out.push(lines[i].trim())
+    }
+    return out
+  }
+  const lead = cappedBlock(lines.map((_, i) => i).filter((i) => i < start))
+  const tail = cappedBlock(lines.map((_, i) => i).filter((i) => i >= end))
+  const kept = [...lead, ...tail].join(" ").replace(/\s+/g, " ").trim()
+  return kept || text.slice(0, 200).trim()
+}
+
 export function beginTask(state: SessionState, brief: string, phase: string, agent: string, model: string, catalogHash: string): SessionState {
   return {
     ...state,
-    activeTask: { id: `task-${Date.now()}`, brief, status: "in-progress", phase, agent, model },
+    activeTask: { id: `task-${Date.now()}`, brief: deriveBrief(brief), status: "in-progress", phase, agent, model },
     catalogHash,
     filesInPlay: [...new Set([...state.filesInPlay, ...namedFiles(brief)])],
   }
