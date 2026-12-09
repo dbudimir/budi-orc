@@ -23,7 +23,7 @@ import { buildTaskReport, CostLedger, formatCostLine } from "./core/report"
 import { decideVisual } from "./core/visual"
 import { appendCentralLog, dataDir, loadSessions, saveSessions } from "./core/store"
 import { resolveOpenRouterKey } from "./core/credentials"
-import { applyTierPick, formatTierDetail, formatTierSummary, ORC_USAGE, parseOrcArgs, resolvePoolPick, type ModelsConfig } from "./core/tiers"
+import { applyTierPick, formatTierDetail, formatTierSummary, modelsForTurn, ORC_USAGE, parseOrcArgs, resolvePoolPick, type ModelsConfig } from "./core/tiers"
 import { envForcesDisabled, loadEnabled, saveEnabled } from "./core/settings"
 import { createOpenCodeAdapter } from "./adapters/opencode"
 import type { RulesConfig } from "./core/types"
@@ -41,8 +41,10 @@ export default Plugin.define({
     const log = (m: string) => appendCentralLog(m, project)
     const adapter = createOpenCodeAdapter(ctx, log)
     const sessions = new Map<string, SessionState>(Object.entries(loadSessions()))
-    // Each session keeps the models snapshot from its first prompt, so
-    // an /orc tier pick applies to NEW sessions only (clean boundary, 11).
+    // Each session keeps the models snapshot from its first prompt
+    // (clean boundary, 11) — refreshed at task boundaries, so an
+    // /orc tier pick lands at the session's next task instead of
+    // only in brand-new sessions (decision 32).
     const sessionModels = new Map<string, ModelsConfig>()
     const persist = () => {
       try {
@@ -54,7 +56,11 @@ export default Plugin.define({
     const ledger = new CostLedger()
     adapter.onUsage((u) => {
       ledger.add(u)
-      log(formatCostLine(u))
+      // Name the serving model on every cost line (decision 32
+      // companion): the event's own model when the host reports it,
+      // else the session's active task model — never the bare
+      // placeholder that forced inferred attribution in harvest #1.
+      log(formatCostLine(u, u.model ?? sessions.get(u.sessionID)?.activeTask?.model))
     })
 
     // --- Visual capture actuator (decision 25) ---
@@ -214,8 +220,8 @@ export default Plugin.define({
               }
               models = result.models
               await Bun.write(new URL("config/models.json", root), JSON.stringify(models, null, 2) + "\n")
-              log(`tier ${args.tier} active → ${resolvedPick.slug} (written to config/models.json; applies to new sessions)`)
-              await notice(`budi-orc · done — ${args.tier} active is now ${resolvedPick.slug} (applies to new sessions)`)
+              log(`tier ${args.tier} active → ${resolvedPick.slug} (written to config/models.json; applies from the next task)`)
+              await notice(`budi-orc · done — ${args.tier} active is now ${resolvedPick.slug} (applies from your next task in this session, and to new sessions)`)
             },
           })
         })
@@ -234,7 +240,7 @@ export default Plugin.define({
         return { text: p.text }
       }
       log(`prompt "${p.text.slice(0, 160).replace(/"/g, "'")}"`)
-      const sessionModelsSnapshot = sessionModels.get(p.sessionID) ?? models
+      let sessionModelsSnapshot = sessionModels.get(p.sessionID) ?? models
       if (!sessionModels.has(p.sessionID)) sessionModels.set(p.sessionID, models)
       const session = sessions.get(p.sessionID)
       // Assumptions made on the user's behalf this turn (announce
@@ -298,6 +304,22 @@ export default Plugin.define({
       // but the task is NOT closed and no new task begins.
       const advancing = outcome === "continue-next-phase" && !!session?.activeTask
       if (advancing) log(`phase advance: ${session!.activeTask!.agent} → ${result.finalRoute} (task ${session!.activeTask!.id} continues)`)
+
+      // Decision 32: this turn begins a new task (not a continuation,
+      // not a phase advance) — refresh the session's models snapshot
+      // from the live config BEFORE the tier slug is resolved below,
+      // so an /orc tier pick made earlier in this session takes
+      // effect now. Mid-task turns keep the snapshot (above).
+      const beginsNewTask = outcome !== "continue-same-phase" && !advancing
+      if (beginsNewTask && sessionModelsSnapshot !== models) {
+        for (const t of Object.keys(models.tiers)) {
+          const before = sessionModelsSnapshot.tiers[t]?.active
+          const after = models.tiers[t].active
+          if (before !== after) log(`tier pick applied at task boundary: ${t} ${before} → ${after}`)
+        }
+        sessionModelsSnapshot = modelsForTurn(sessionModelsSnapshot, models, true)
+        sessionModels.set(p.sessionID, sessionModelsSnapshot)
+      }
 
       // A new task closes the previous one: write its final report.
       if (session?.activeTask && !advancing) writeReport(p.sessionID, session, "closed")

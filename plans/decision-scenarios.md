@@ -305,3 +305,28 @@ at p=0.48 and the announce note was present in the dispatched
 prompt. Everything else matched the first run (S1 p=0.91, S2
 p=0.81, S10 advance on the same task id, S16 capture saved,
 zero holdAndAsk timeouts).
+
+## S26 — a tier pick lands at the next task boundary (decision 32)
+
+Regression for the field-harvest defect (Dec 8, 2026): a frontier
+pick sat unused for the life of the session that made it, because
+the session's models snapshot was taken at its first prompt and
+never refreshed. Scripted from the harvested sequence, in ONE
+session:
+
+1. A prompt that opens a frontier task → served by the frontier
+   active (Opus).
+2. `/orc tier frontier <another pool model>` → confirmation names
+   the new active and says it applies from the next task.
+3. A continuation of the task from step 1 → still served by Opus
+   (mid-task picks never retcon the active task).
+4. An explicit new-task prompt that routes to frontier → served
+   by the picked model; the log shows "tier pick applied at task
+   boundary: frontier … → …".
+
+**Status: specified, harness-blocked.** The runner drives prompts
+and API model picks; it has no way to invoke an /orc command, and
+whether a prompt POST triggers the command transform is
+unverified. Until the harness grows command invocation, S26 is
+verified by the modelsForTurn unit tests plus a manual replay of
+steps 1–4 in a local session.

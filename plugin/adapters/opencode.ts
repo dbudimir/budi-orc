@@ -115,6 +115,18 @@ export function createOpenCodeAdapter(ctx: Ctx, log: (m: string) => void): HostA
           }
           const u = event?.data?.usage ?? event?.data?.tokens
           if (!u) continue
+          // The serving model, when the event carries it (string
+          // slug, or a {providerID, id} pair). Absent on some event
+          // shapes — the caller falls back to the task's model.
+          const rawModel = event.data.model ?? event.data.modelID
+          const model =
+            typeof rawModel === "string"
+              ? rawModel
+              : rawModel?.id
+                ? rawModel.providerID
+                  ? `${rawModel.providerID}/${rawModel.id}`
+                  : rawModel.id
+                : undefined
           handler({
             sessionID: event.data.sessionID,
             input: u.input ?? 0,
@@ -122,6 +134,7 @@ export function createOpenCodeAdapter(ctx: Ctx, log: (m: string) => void): HostA
             cacheRead: u.cache?.read ?? 0,
             cacheWrite: u.cache?.write ?? 0,
             cost: event.data.cost ?? 0,
+            model,
           })
         }
       })()

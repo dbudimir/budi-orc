@@ -437,5 +437,29 @@ platform already has. They become settings, verified once during setup:
     task open in the store; re-enabling resumes continuity
     against it. (The switch-economics proposal drafted
     earlier on Dec 8 under the working number 31 is
-    renumbered decision 32; it remains a proposal awaiting
+    renumbered decision 33; it remains a proposal awaiting
     the user's go.)
+32. **Tier picks land at the next task boundary** (Dec 8,
+    2026; field-harvest defect, fixed the same evening).
+    Before this, a session kept the models snapshot from its
+    first prompt for its whole life, so an /orc tier pick
+    applied only to brand-new sessions — in the Dec 8 harvest
+    a frontier pick (google/gemini-4-neon) was confirmed and
+    written, then never served a turn; a new task minutes
+    later still routed to Opus. Now the snapshot refreshes
+    when a turn begins a new task (modelsForTurn in
+    core/tiers.ts): continuations and phase advances keep
+    the snapshot the task started with — cache discipline
+    governs mid-task churn, and a new task pays a fresh
+    context build anyway. The confirmation wording follows
+    the behavior ("applies from your next task"). Companion
+    fix from the same harvest: cost lines name the serving
+    model (the step-ended event's model when the host
+    reports it, else the active task's), ending the inferred
+    attribution the harvest analysis had to settle for.
+    Regression: S26 in plans/decision-scenarios.md
+    (specified; the runner cannot invoke /orc commands yet).
+    (The switch-economics proposal drafted Dec 8 under the
+    working number 31, then 32, is renumbered decision 33;
+    it remains a proposal awaiting the user's go.)
+

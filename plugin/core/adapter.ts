@@ -17,6 +17,8 @@ export interface UsageReport {
   cacheRead: number
   cacheWrite: number
   cost: number
+  /** The model that served the step, when the host reports it. */
+  model?: string
 }
 
 export type SessionEventKind = "created" | "compacted" | "ended"
