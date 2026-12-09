@@ -43,6 +43,11 @@ else
 fi
 SHIM="${PLUGIN_DIR}/budi-orc.ts"
 EXPECTED_SHIM="export { default } from \"${SCRIPT_DIR}/plugin/budi-orc\""
+# The TUI part (footer indicator) loads from a plugin directory whose
+# tui.tsx is the entry; a single-file shim has no TUI entry.
+TUI_DIR="${PLUGIN_DIR}/budi-orc-tui"
+TUI_SHIM="${TUI_DIR}/tui.tsx"
+EXPECTED_TUI_SHIM="export { default } from \"${SCRIPT_DIR}/plugin/tui/budi-orc-tui\""
 
 browser_path() {
   local c
@@ -121,6 +126,13 @@ if [ "${CHECK}" = "1" ]; then
   else
     echo "  MISSING: no shim at ${SHIM} — run the installer first"
   fi
+  if [ -f "${TUI_SHIM}" ] && [ "$(cat "${TUI_SHIM}")" = "${EXPECTED_TUI_SHIM}" ]; then
+    echo "  ok: TUI indicator shim present and current (${TUI_SHIM})"
+  elif [ -f "${TUI_SHIM}" ]; then
+    echo "  STALE: TUI indicator shim exists but does not match this clone — re-run the installer"
+  else
+    echo "  MISSING: no TUI indicator shim at ${TUI_SHIM} — re-run the installer"
+  fi
   if [ -d "${SCRIPT_DIR}/tools/capture/node_modules/playwright-core" ]; then
     echo "  ok: capture deps installed"
   else
@@ -149,6 +161,21 @@ else
   echo "ok: shim written to ${SHIM}"
 fi
 echo "    -> ${SCRIPT_DIR}/plugin/budi-orc"
+
+mkdir -p "${TUI_DIR}"
+if [ -f "${TUI_SHIM}" ] && [ "$(cat "${TUI_SHIM}")" = "${EXPECTED_TUI_SHIM}" ]; then
+  echo "ok: TUI indicator shim already current at ${TUI_SHIM} (no backup needed)"
+else
+  if [ -e "${TUI_SHIM}" ]; then
+    BACKUP_DIR="${HOME}/.local/share/budi-orc/installer-backups"
+    mkdir -p "${BACKUP_DIR}"
+    cp "${TUI_SHIM}" "${BACKUP_DIR}/$(basename "${PLUGIN_DIR}")-budi-orc-tui.tsx.backup.$(date +%Y%m%d_%H%M%S)"
+    echo "existing TUI shim backed up to ${BACKUP_DIR} (outside the plugins dir)"
+  fi
+  printf '%s\n' "${EXPECTED_TUI_SHIM}" > "${TUI_SHIM}"
+  echo "ok: TUI indicator shim written to ${TUI_SHIM}"
+fi
+echo "    -> ${SCRIPT_DIR}/plugin/tui/budi-orc-tui (footer shows '⬢ orc')"
 
 # --- 4. Optional: visual capture dependencies -------------------------------
 if [ "${WITH_CAPTURE}" = "1" ]; then

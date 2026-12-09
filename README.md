@@ -46,6 +46,11 @@ down the work.
   `config/models.json` and apply to new sessions. (It replaces the
   original form-based `/tier` picker: the 2.4.5 TUI never rendered
   those forms — decision 23.)
+- **Footer indicator.** The TUI footer shows `⬢ orc` while the
+  plugin is loaded; in a session it shows the active task's tier and
+  model (`⬢ orc · scout · claude-haiku-5.5`, or `⬢ orc · manual` for
+  a user-selected model), updating live as tasks are routed. It reads
+  the session state in `~/.local/share/budi-orc/sessions.json`.
 - **Shadow review automation.** A CLI (`tools/shadow-review/`)
   periodically reviews the central log: agreement rates per question
   type, Jev calibration over *labeled* turns only, disagreement
@@ -100,7 +105,11 @@ Two things worth knowing about the shim:
   older installer left `.backup.*` files next to your shim, delete
   them; they're inert but don't belong there.)
 
-Verify any time with `./install.sh --check` (shim current, key
+The installer also writes `plugins/budi-orc-tui/tui.tsx`, the TUI
+part that draws the footer indicator (a plugin directory, because
+the TUI only loads a `tui.tsx` entry from one).
+
+Verify any time with `./install.sh --check` (both shims current, key
 resolvable, capture deps and browser present). At runtime, check
 the central log at `~/.local/share/budi-orc/budi-orc-YYYY-MM.log`
 for `budi-orc loaded; jev=live (shadow mode)` and route lines.
@@ -112,6 +121,7 @@ Browse it with `node tools/log-viewer/serve.mjs`, or open
 ```text
 plugin/
   budi-orc.ts          # plugin entry (OpenCode V2 wiring)
+  tui/budi-orc-tui.tsx # TUI part: the footer indicator
   core/                # host-neutral logic + tests (bun test plugin/core/)
   adapters/opencode.ts # the OpenCode host adapter (a Pi adapter is backlog)
 config/
