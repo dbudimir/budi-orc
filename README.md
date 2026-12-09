@@ -88,14 +88,14 @@ installs, visual capture, how the shim works) are in
   a user-selected model), updating live as tasks are routed. It reads
   the session state in `~/.local/share/budi-orc/sessions.json`. While
   orc is off (`/orc off`) it renders nothing — the default footer.
-- **Shadow review automation.** A CLI (`tools/shadow-review/`)
+- <img src="assets/icons/magnifier.png" width="18" alt="" /> **Shadow review automation.** A CLI (`tools/shadow-review/`)
   periodically reviews the central log: agreement rates per question
   type, Jev calibration over *labeled* turns only, disagreement
   clusters with verdicts that exist only where your own corrections
   provide gold labels, and draft config fixes with fixture receipts.
   Nothing is ever applied automatically.
 
-## ■ System requirements
+## <img src="assets/icons/mac.png" width="26" alt="" /> System requirements
 
 - **OpenCode V2** — the plugin targets the V2 plugin API, pinned to
   `@opencode/cli@2.4.5` (`tools/opencode-v2-version.txt`). It does
@@ -114,7 +114,7 @@ installs, visual capture, how the shim works) are in
 - Optional, for visual capture: Node + `playwright-core` and a
   Chromium (installed via `./install.sh --with-capture`).
 
-## ■ Install
+## Install
 
 ```bash
 git clone https://github.com/dbudimir/budi-orc
@@ -153,7 +153,7 @@ for `budi-orc loaded; jev=live (shadow mode)` and route lines.
 Browse it with `node tools/log-viewer/serve.mjs`, or open
 `tools/log-viewer/index.html` and drop the log file on the page.
 
-## ■ Layout
+## <img src="assets/icons/map.png" width="26" alt="" /> Layout
 
 ```text
 plugin/
@@ -173,6 +173,7 @@ tools/
   field-harvest/       # export the plugin's local records for analysis
 assets/
   orc.png              # the mascot (1-bit, as nature intended)
+  icons/               # the section icons, same 1-bit style
 plans/                 # the plan, subtask records, and backlog
 install.sh             # the installer above
 ```
