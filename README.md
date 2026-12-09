@@ -1,14 +1,26 @@
-# <img src="assets/orc.png" width="52" alt="Orc — a pixel-art orc, in the 1-bit style of 1984" /> Orc
+<table>
+<tr>
+<td valign="top">
 
-**Every prompt on the right model — automatically.**
+<h1>Orc</h1>
 
-A multi-model orchestration plugin for **OpenCode**: deterministic
-rules route the obvious calls, TypeSafe's **Jev** decision model
-(via **OpenRouter**) judges the close ones, and models stay pinned
-per tier — cheap models scout, a workhorse executes, frontier
-models plan. You never pick a model by hand.
+<p><strong>Every prompt on the right model — automatically.</strong></p>
 
-<sub>FOR: OPENCODE 2.4.5 · OPENROUTER · JEV</sub>
+<p>A multi-model orchestration plugin for <strong>OpenCode</strong>:
+deterministic rules route the obvious calls, TypeSafe's
+<strong>Jev</strong> decision model (via <strong>OpenRouter</strong>)
+judges the close ones, and models stay pinned per tier — cheap
+models scout, a workhorse executes, frontier models plan. You
+never pick a model by hand.</p>
+
+<p><sub>FOR: OPENCODE 2.4.5 &nbsp;·&nbsp; OPENROUTER &nbsp;·&nbsp; JEV</sub></p>
+
+</td>
+<td valign="top" width="210">
+<img src="assets/orc.png" width="200" alt="Orc — a pixel-art orc, in the 1-bit style of 1984" />
+</td>
+</tr>
+</table>
 
 ```text
 ┌────────────────────────────────────────────────────┐
@@ -43,76 +55,104 @@ installs, visual capture, how the shim works) are in
 
 ## What it does
 
-- **Per-prompt routing.** Deterministic rules classify each prompt
-  (explicit `@agent` mentions and phrases win first; small edits go
-  to the workhorse, questions to the scout, design work to the
-  frontier). Models are pinned per tier in `config/models.json` —
-  the router chooses the *tier*, never a cheaper substitute model.
-- <img src="assets/icons/eye.png" width="18" alt="" /> **Jev in shadow mode.** Every non-explicit prompt also goes to
-  Jev; its answers are logged next to the rule's decision, and the
-  rule wins. Disagreements feed the shadow review (below), and
-  promotion out of shadow is a deliberate, per-question-type,
-  human decision — never automatic.
-- **Session continuity.** Follow-ups stay on the same task, model,
-  and tool catalog. On genuine ambiguity the plugin *asks you*
-  (continue vs. new task) instead of guessing.
-- **Cache discipline.** The tool catalog is locked per phase and
-  config changes apply only at clean boundaries — a tier pick
-  lands at your next task, never mid-task — because mid-session
-  catalog changes cost ~12× a turn in cache rebuilds (measured).
-- <img src="assets/icons/wrench.png" width="18" alt="" /> **Tool pruning, plan gate, verification triage, loop guard.**
-  Per-phase tool bundles with a fail-open ladder; spec quality
-  gating before execution; diff-based choice of verification depth;
-  a 3-round loop cap that asks before continuing.
-- **Visual capture for the user.** UI work can capture a screenshot
-  / video of the result for *your* verification — with your
-  approval first; no automated designer loop unless you approve one.
-- <img src="assets/icons/coins.png" width="18" alt="" /> **Cost visibility.** Every model step logs a cost line; every
-  completed task gets a report (route chain, catalog, visual
-  outcome, cost) under `~/.local/share/budi-orc/reports/`.
-- <img src="assets/icons/prompt.png" width="18" alt="" /> **The `/orc` command.** `/orc` shows status and tiers;
-  `/orc tier scout haiku` sets a tier's active model from its pool
-  (full slug or a unique part of one). Picks write
-  `config/models.json` and apply from your next task in the
-  current session, and to new sessions (decision 32). (It replaces the
-  original form-based `/tier` picker: the 2.4.5 TUI never rendered
-  those forms — decision 23.) `/orc off` / `/orc on` switch the
-  whole plugin: while off, prompts pass through untouched (no
-  routing, no Jev calls, no model switches) and the footer
-  indicator hides, leaving OpenCode's default footer. The state
-  persists in `~/.local/share/budi-orc/settings.json`;
-  `BUDI_ORC_DISABLED=1` forces off for a process (decision 31).
-- **Footer indicator.** The TUI footer shows `⬢ orc` while the
-  plugin is loaded; in a session it shows the active task's tier and
-  model (`⬢ orc · scout · claude-haiku-5.5`, or `⬢ orc · manual` for
-  a user-selected model), updating live as tasks are routed. It reads
-  the session state in `~/.local/share/budi-orc/sessions.json`. While
-  orc is off (`/orc off`) it renders nothing — the default footer.
-- <img src="assets/icons/magnifier.png" width="18" alt="" /> **Shadow review automation.** A CLI (`tools/shadow-review/`)
-  periodically reviews the central log: agreement rates per question
-  type, Jev calibration over *labeled* turns only, disagreement
-  clusters with verdicts that exist only where your own corrections
-  provide gold labels, and draft config fixes with fixture receipts.
-  Nothing is ever applied automatically.
+### Per-prompt routing
+
+Deterministic rules classify each prompt
+(explicit `@agent` mentions and phrases win first; small edits go
+to the workhorse, questions to the scout, design work to the
+frontier). Models are pinned per tier in `config/models.json` —
+the router chooses the *tier*, never a cheaper substitute model.
+
+### <img src="assets/icons/eye.png" width="18" alt="" /> Jev in shadow mode
+
+Every non-explicit prompt also goes to
+Jev; its answers are logged next to the rule's decision, and the
+rule wins. Disagreements feed the shadow review (below), and
+promotion out of shadow is a deliberate, per-question-type,
+human decision — never automatic.
+
+### Session continuity
+
+Follow-ups stay on the same task, model,
+and tool catalog. On genuine ambiguity the plugin *asks you*
+(continue vs. new task) instead of guessing.
+
+### Cache discipline
+
+The tool catalog is locked per phase and
+config changes apply only at clean boundaries — a tier pick
+lands at your next task, never mid-task — because mid-session
+catalog changes cost ~12× a turn in cache rebuilds (measured).
+
+### <img src="assets/icons/wrench.png" width="18" alt="" /> Tool pruning, plan gate, verification triage, loop guard
+
+Per-phase tool bundles with a fail-open ladder; spec quality
+gating before execution; diff-based choice of verification depth;
+a 3-round loop cap that asks before continuing.
+
+### Visual capture for the user
+
+UI work can capture a screenshot
+/ video of the result for *your* verification — with your
+approval first; no automated designer loop unless you approve one.
+
+### <img src="assets/icons/coins.png" width="18" alt="" /> Cost visibility
+
+Every model step logs a cost line; every
+completed task gets a report (route chain, catalog, visual
+outcome, cost) under `~/.local/share/budi-orc/reports/`.
+
+### <img src="assets/icons/prompt.png" width="18" alt="" /> The `/orc` command
+
+`/orc` shows status and tiers;
+`/orc tier scout haiku` sets a tier's active model from its pool
+(full slug or a unique part of one). Picks write
+`config/models.json` and apply from your next task in the
+current session, and to new sessions (decision 32). (It replaces the
+original form-based `/tier` picker: the 2.4.5 TUI never rendered
+those forms — decision 23.) `/orc off` / `/orc on` switch the
+whole plugin: while off, prompts pass through untouched (no
+routing, no Jev calls, no model switches) and the footer
+indicator hides, leaving OpenCode's default footer. The state
+persists in `~/.local/share/budi-orc/settings.json`;
+`BUDI_ORC_DISABLED=1` forces off for a process (decision 31).
+
+### Footer indicator
+
+The TUI footer shows `⬢ orc` while the
+plugin is loaded; in a session it shows the active task's tier and
+model (`⬢ orc · scout · claude-haiku-5.5`, or `⬢ orc · manual` for
+a user-selected model), updating live as tasks are routed. It reads
+the session state in `~/.local/share/budi-orc/sessions.json`. While
+orc is off (`/orc off`) it renders nothing — the default footer.
+
+### <img src="assets/icons/magnifier.png" width="18" alt="" /> Shadow review automation
+
+A CLI (`tools/shadow-review/`)
+periodically reviews the central log: agreement rates per question
+type, Jev calibration over *labeled* turns only, disagreement
+clusters with verdicts that exist only where your own corrections
+provide gold labels, and draft config fixes with fixture receipts.
+Nothing is ever applied automatically.
 
 ## <img src="assets/icons/mac.png" width="26" alt="" /> System requirements
 
 - **OpenCode V2** — the plugin targets the V2 plugin API, pinned to
-  `@opencode/cli@2.4.5` (`tools/opencode-v2-version.txt`). It does
-  not load on the 1.x line.
+`@opencode/cli@2.4.5` (`tools/opencode-v2-version.txt`). It does
+not load on the 1.x line.
 - **An OpenRouter account + API key.** Bring your own key. The
-  recommended setup is a *dedicated* key for the plugin with a
-  **monthly spend limit** set in the OpenRouter dashboard (key
-  limits are per key and are the budget guardrail).
+recommended setup is a *dedicated* key for the plugin with a
+**monthly spend limit** set in the OpenRouter dashboard (key
+limits are per key and are the budget guardrail).
 - A key reachable by the plugin. It resolves in this order:
-  `OPENROUTER_API_KEY` exported in the shell that launches
-  `opencode`, then OpenCode's credential store — in 2.4.5,
-  `/connect` writes to the `credential` table of
-  `~/.local/share/opencode/opencode.db` (the legacy `auth.json`
-  is also honored). Either route feeds both OpenCode's model
-  calls and the plugin's Jev calls.
+`OPENROUTER_API_KEY` exported in the shell that launches
+`opencode`, then OpenCode's credential store — in 2.4.5,
+`/connect` writes to the `credential` table of
+`~/.local/share/opencode/opencode.db` (the legacy `auth.json`
+is also honored). Either route feeds both OpenCode's model
+calls and the plugin's Jev calls.
 - Optional, for visual capture: Node + `playwright-core` and a
-  Chromium (installed via `./install.sh --with-capture`).
+Chromium (installed via `./install.sh --with-capture`).
 
 ## Install
 
@@ -133,14 +173,14 @@ there is exactly one copy of the config (this clone's `config/`).
 Two things worth knowing about the shim:
 
 - **It embeds this clone's absolute path**, so a project shim is
-  machine-local — don't commit it to a repo other people clone;
-  each machine installs its own.
+machine-local — don't commit it to a repo other people clone;
+each machine installs its own.
 - **Re-running is tidy:** an identical shim is left untouched, and
-  a changed one is backed up under
-  `~/.local/share/budi-orc/installer-backups/` — never inside the
-  plugins directory, where a loader might pick backups up. (If an
-  older installer left `.backup.*` files next to your shim, delete
-  them; they're inert but don't belong there.)
+a changed one is backed up under
+`~/.local/share/budi-orc/installer-backups/` — never inside the
+plugins directory, where a loader might pick backups up. (If an
+older installer left `.backup.*` files next to your shim, delete
+them; they're inert but don't belong there.)
 
 The installer also writes `plugins/budi-orc-tui/tui.tsx`, the TUI
 part that draws the footer indicator (a plugin directory, because
