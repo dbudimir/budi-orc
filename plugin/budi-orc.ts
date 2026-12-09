@@ -24,6 +24,7 @@ import { decideVisual } from "./core/visual"
 import { appendCentralLog, dataDir, loadSessions, saveSessions } from "./core/store"
 import { resolveOpenRouterKey } from "./core/credentials"
 import { applyTierPick, formatTierDetail, formatTierSummary, ORC_USAGE, parseOrcArgs, resolvePoolPick, type ModelsConfig } from "./core/tiers"
+import { envForcesDisabled, loadEnabled, saveEnabled } from "./core/settings"
 import { createOpenCodeAdapter } from "./adapters/opencode"
 import type { RulesConfig } from "./core/types"
 
@@ -136,7 +137,12 @@ export default Plugin.define({
     // host's form UI never renders — a blocking ask is a 60s hang.
     // "form" restores blocking asks for hosts that render them.
     const askMode = rules.askMode ?? "announce"
-    log(`budi-orc loaded; jev=${jev ? `live (shadow mode, key from ${resolved!.source})` : "not configured (no key in env or OpenCode's credential store)"}; askMode=${askMode}; capture=${captureAvailable ? "available" : "not installed"}; sessions restored: ${sessions.size}; capabilities ${JSON.stringify(adapter.capabilities)}`)
+    // Decision 31: the on/off switch. Read at load; /orc off|on
+    // rewrites it and updates this binding, so the switch takes
+    // effect on the next prompt without a restart. The TUI half
+    // watches the same file, so the footer follows.
+    let enabled = loadEnabled()
+    log(`budi-orc loaded; state=${enabled ? "on" : "off"}${envForcesDisabled() ? " (forced off by BUDI_ORC_DISABLED)" : ""}; jev=${jev ? `live (shadow mode, key from ${resolved!.source})` : "not configured (no key in env or OpenCode's credential store)"}; askMode=${askMode}; capture=${captureAvailable ? "available" : "not installed"}; sessions restored: ${sessions.size}; capabilities ${JSON.stringify(adapter.capabilities)}`)
 
     // /orc command (decision 23, superseding the /tier forms of
     // decision 20): form-free. The 2.4.5 TUI never rendered the
@@ -163,8 +169,30 @@ export default Plugin.define({
               log(`orc command: ${argText.trim().slice(0, 80) || "(bare)"}`)
               if (args.kind === "status") {
                 await notice(
-                  `budi-orc · status\njev: ${jev ? `live (shadow mode, key from ${resolved!.source})` : "not configured"} · sessions tracked: ${sessions.size}\n${formatTierSummary(models)}\n\n${ORC_USAGE}`,
+                  `budi-orc · status — ${enabled ? "ON" : "OFF"}${envForcesDisabled() ? " (forced off by BUDI_ORC_DISABLED)" : ""}\njev: ${jev ? `live (shadow mode, key from ${resolved!.source})` : "not configured"} · sessions tracked: ${sessions.size}\n${formatTierSummary(models)}\n\n${ORC_USAGE}`,
                 )
+                return
+              }
+              if (args.kind === "off") {
+                if (envForcesDisabled()) {
+                  await notice("budi-orc · already OFF — forced off by BUDI_ORC_DISABLED in this process's environment.")
+                  return
+                }
+                saveEnabled(false)
+                enabled = false
+                log("orc turned OFF by user (/orc off)")
+                await notice("budi-orc · OFF — prompts pass through untouched: no routing, no Jev calls, no model switches. The footer indicator hides while off. /orc on turns it back on.")
+                return
+              }
+              if (args.kind === "on") {
+                if (envForcesDisabled()) {
+                  await notice("budi-orc · cannot turn on — BUDI_ORC_DISABLED is set in this process's environment. Unset it and restart OpenCode.")
+                  return
+                }
+                saveEnabled(true)
+                enabled = true
+                log("orc turned ON by user (/orc on)")
+                await notice("budi-orc · ON — routing resumes from the next prompt.")
                 return
               }
               if (args.kind === "tier-show") {
@@ -197,6 +225,14 @@ export default Plugin.define({
     }
 
     adapter.onPrompt(async (p) => {
+      // Decision 31: while off, the pipeline is a pure pass-through —
+      // the prompt dispatches exactly as typed, on whatever model the
+      // session already has. No route, no Jev spend, no notes, no
+      // catalog change, and the prompt text is not even logged.
+      if (!enabled) {
+        log("prompt passed through (orc off)")
+        return { text: p.text }
+      }
       log(`prompt "${p.text.slice(0, 160).replace(/"/g, "'")}"`)
       const sessionModelsSnapshot = sessionModels.get(p.sessionID) ?? models
       if (!sessionModels.has(p.sessionID)) sessionModels.set(p.sessionID, models)

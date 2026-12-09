@@ -45,12 +45,18 @@ down the work.
   (full slug or a unique part of one). Picks write
   `config/models.json` and apply to new sessions. (It replaces the
   original form-based `/tier` picker: the 2.4.5 TUI never rendered
-  those forms — decision 23.)
+  those forms — decision 23.) `/orc off` / `/orc on` switch the
+  whole plugin: while off, prompts pass through untouched (no
+  routing, no Jev calls, no model switches) and the footer
+  indicator hides, leaving OpenCode's default footer. The state
+  persists in `~/.local/share/budi-orc/settings.json`;
+  `BUDI_ORC_DISABLED=1` forces off for a process (decision 31).
 - **Footer indicator.** The TUI footer shows `⬢ orc` while the
   plugin is loaded; in a session it shows the active task's tier and
   model (`⬢ orc · scout · claude-haiku-5.5`, or `⬢ orc · manual` for
   a user-selected model), updating live as tasks are routed. It reads
-  the session state in `~/.local/share/budi-orc/sessions.json`.
+  the session state in `~/.local/share/budi-orc/sessions.json`. While
+  orc is off (`/orc off`) it renders nothing — the default footer.
 - **Shadow review automation.** A CLI (`tools/shadow-review/`)
   periodically reviews the central log: agreement rates per question
   type, Jev calibration over *labeled* turns only, disagreement

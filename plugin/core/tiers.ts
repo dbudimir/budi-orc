@@ -53,6 +53,8 @@ export function resolvePoolPick(models: ModelsConfig, tier: string, query: strin
 
 export type OrcArgs =
   | { kind: "status" }
+  | { kind: "off" }
+  | { kind: "on" }
   | { kind: "tier-show"; tier?: string }
   | { kind: "tier-set"; tier: string; query: string }
 
@@ -65,6 +67,8 @@ export function parseOrcArgs(text: string): OrcArgs {
     .split(/\s+/)
     .filter(Boolean)
   if (tokens.length === 0 || tokens[0] === "status") return { kind: "status" }
+  if (tokens[0] === "off") return { kind: "off" }
+  if (tokens[0] === "on") return { kind: "on" }
   if (tokens[0] === "tier" || tokens[0] === "tiers") {
     const tier = tokens.find((t) => TIER_NAMES.includes(t))
     if (!tier) return { kind: "tier-show" }
@@ -89,6 +93,8 @@ export const ORC_USAGE = [
   "  /orc tier                         all tiers and pools",
   "  /orc tier <tier>                  one tier in detail",
   "  /orc tier <tier> <model>          set the tier's active model from its pool",
+  "  /orc off                          turn orc off — prompts pass through untouched",
+  "  /orc on                           turn orc back on",
   "Picks apply to NEW sessions (cache discipline) and write config/models.json.",
 ].join("\n")
 
