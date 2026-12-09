@@ -1,17 +1,59 @@
-# budi-orc
+<table>
+<tr>
+<td valign="top">
 
-**budi-orc** (budi orchestrator) — a multi-model coding plugin for
-OpenCode + OpenRouter. Cheap models scout, a workhorse executes,
-frontier models plan — and a deterministic rule engine, shadowed by
-TypeSafe's Jev decision model, decides which is which for every
-prompt. Built to stretch a capped monthly budget without dumbing
-down the work.
+<h1>Orc</h1>
 
-**Status: initial build complete** (subtasks 00–14, Dec 2026).
-[PLAN.md](PLAN.md) holds the overview and the full decisions log;
-[plans/initial-build.md](plans/initial-build.md) is the build record.
+<p><strong>Every prompt on the right model — automatically.</strong></p>
 
-## What it does
+<p>A multi-model orchestration plugin for <strong>OpenCode</strong>:
+deterministic rules route the obvious calls, TypeSafe's
+<strong>Jev</strong> decision model (via <strong>OpenRouter</strong>)
+judges the close ones, and models stay pinned per tier — cheap
+models scout, a workhorse executes, frontier models plan. You
+never pick a model by hand.</p>
+
+<p><sub>FOR: OPENCODE 2.4.5 &nbsp;·&nbsp; OPENROUTER &nbsp;·&nbsp; JEV</sub></p>
+
+</td>
+<td valign="top" width="210">
+<img src="assets/orc.png" width="200" alt="Orc — a pixel-art orc, in the 1-bit style of 1984" />
+</td>
+</tr>
+</table>
+
+```text
+┌────────────────────────────────────────────────────┐
+│  ■  About This Plugin                              │
+│ ────────────────────────────────────────────────── │
+│  Orc · a budi-orc production · Dec 2026            │
+│  Built for OpenCode 2.4.5 · OpenRouter · Jev       │
+│  Runs happily in 512K. (The models don't.)         │
+└────────────────────────────────────────────────────┘
+```
+
+**Status: in daily use.** [PLAN.md](PLAN.md) holds the overview
+and the full decisions log; [plans/](plans/) holds the build
+records and design proposals.
+
+## ■ Quickstart
+
+```bash
+git clone https://github.com/dbudimir/budi-orc
+cd budi-orc
+export OPENROUTER_API_KEY=<redacted>
+./install.sh        # all projects (global shim)
+```
+
+Restart OpenCode, open any project, and type `/orc`. If the
+status readout answers, you're installed. Set your models with
+`/orc tier scout haiku`, `/orc tier frontier <model>`, and so on
+— picks apply from your next task. `./install.sh --check`
+verifies the install at any time; the details (per-project
+installs, visual capture, how the shim works) are in
+[Install](#install) below.
+
+## ■ What it does
 
 - **Per-prompt routing.** Deterministic rules classify each prompt
   (explicit `@agent` mentions and phrases win first; small edits go
@@ -27,9 +69,9 @@ down the work.
   and tool catalog. On genuine ambiguity the plugin *asks you*
   (continue vs. new task) instead of guessing.
 - **Cache discipline.** The tool catalog is locked per phase and
-  config changes apply only at clean boundaries (new sessions),
-  because mid-session catalog changes cost ~12× a turn in cache
-  rebuilds (measured).
+  config changes apply only at clean boundaries — a tier pick
+  lands at your next task, never mid-task — because mid-session
+  catalog changes cost ~12× a turn in cache rebuilds (measured).
 - **Tool pruning, plan gate, verification triage, loop guard.**
   Per-phase tool bundles with a fail-open ladder; spec quality
   gating before execution; diff-based choice of verification depth;
@@ -65,7 +107,7 @@ down the work.
   provide gold labels, and draft config fixes with fixture receipts.
   Nothing is ever applied automatically.
 
-## Requirements
+## ■ System requirements
 
 - **OpenCode V2** — the plugin targets the V2 plugin API, pinned to
   `@opencode/cli@2.4.5` (`tools/opencode-v2-version.txt`). It does
@@ -84,12 +126,12 @@ down the work.
 - Optional, for visual capture: Node + `playwright-core` and a
   Chromium (installed via `./install.sh --with-capture`).
 
-## Install
+## ■ Install
 
 ```bash
 git clone https://github.com/dbudimir/budi-orc
 cd budi-orc
-export OPENROUTER_API_KEY="sk-or-..."   # your dedicated, capped key
+export OPENROUTER_API_KEY=<redacted>
 ./install.sh                  # all projects (global shim)
 ./install.sh --project <dir>  # or just one project
 ./install.sh --with-capture   # add visual-capture deps
@@ -123,7 +165,7 @@ for `budi-orc loaded; jev=live (shadow mode)` and route lines.
 Browse it with `node tools/log-viewer/serve.mjs`, or open
 `tools/log-viewer/index.html` and drop the log file on the page.
 
-## Layout
+## ■ Layout
 
 ```text
 plugin/
@@ -140,6 +182,9 @@ tools/
   capture/             # visual capture sidecar (Node + playwright-core)
   shadow-review/       # the review CLI (decision 22)
   log-viewer/          # local HTML browser for the central log
+  field-harvest/       # export the plugin's local records for analysis
+assets/
+  orc.png              # the mascot (1-bit, as nature intended)
 plans/                 # the plan, subtask records, and backlog
 install.sh             # the installer above
 ```
