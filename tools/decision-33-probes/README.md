@@ -22,7 +22,7 @@ the merged decision-32 build — see the last section.)
 
 ## Run
 
-**P1 — spawn.** In any project, send the prompt:
+**P1 — spawn (round 2).** In any project, send the prompt:
 
 ```text
 orc-probe: spawn
@@ -31,8 +31,14 @@ orc-probe: spawn
 The probe replaces that turn with a one-line reply ("probe fired" —
 one tiny turn on your current model) and runs the spawn sequence in
 the background: create a child session → pin DeepSeek Flash on it →
-prompt it for a fixed token → wait → read it back → remove it.
-Give it ~30 seconds, then check the log (below).
+read the child's model back → prompt it for a fixed token while
+capturing the text-bearing events → wait → read it back → remove
+it. Give it ~30 seconds, then check the log (below).
+
+**Run it twice:** once as-is, and once after sending `/orc off`
+(then `/orc on` when you're done). Round 1's child ran on Sonnet
+instead of the pinned DeepSeek; the second run tells us whether
+budi-orc's own router re-pinned it or the pin itself doesn't hold.
 
 **P2 — sidebar.** Just look: with a session open, the sidebar
 should show an "⬢ orc · side result ready" block with a sample

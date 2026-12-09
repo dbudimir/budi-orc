@@ -60,3 +60,60 @@ P1 pass → adapter gains `canSpawnSideSession` and the build
 proceeds as proposed (Jev question 4, gates, registry, `/orc side`,
 delivery layers per P2–P4 outcomes, S27). P1 fail → stop and
 redesign the spawn mechanism before any other decision-33 code.
+
+## Round 1 results (live run, Dec 9, 2026)
+
+- **P1 — round trip works.** `create({})` returns the session
+  object directly (`{id, projectID, cost, tokens, time, location}`,
+  created in the parent session's project). Prompt shape is
+  `{sessionID, text}`; its return is the accepted *user* message
+  (`{id, sessionID, time, type: "user", payload: {text},
+  delivery: "steer"}`), not the answer. `wait` resolves with
+  `undefined` (a pure wait). `get` returns session metadata
+  (`{id, projectID, model, cost, tokens, outcome, time, title,
+  location}`) — no message text. `remove` works. Whole round trip
+  ≈ 1 s; child outcome `succeeded`.
+- **Correction:** round 1's verdict line claimed
+  `answer-read=prompt return` — a false positive. The prompt
+  return echoes the *question* (which contained the token). No
+  channel the probe read carries the child's answer text.
+- **Open: the answer channel.** Candidates not yet observed:
+  `session.text.delta` / `session.text.ended` /
+  `session.message.content.updated` events (all present in the
+  2.4.5 event schema). Round 2 captures them.
+- **Open: the pin.** The child read back as
+  `anthropic/claude-sonnet-5.5`, not the pinned
+  `deepseek/deepseek-v4.1-flash`, despite `switchModel` returning
+  ok before the prompt. Two explanations: budi-orc's own router
+  re-routed the child's first prompt (it was a fresh session in an
+  orc-managed project — the registry guard in the proposal exists
+  for exactly this), or the pin doesn't hold across the prompt.
+  Round 2 reads the child's model after the pin, pre-prompt, and
+  is run twice — once normally, once with `/orc off`.
+- **P2 — PASS.** The `sidebar.content` claim renders the digest
+  block correctly (confirmed visually by the user, Dec 9). A
+  hidden sidebar is not forced open — as designed; badge/toast
+  cover that case.
+- **P3 — fired.** The watcher fired `ui.toast.show` out-of-turn
+  (logged, no error). Note: it fired once per loaded TUI instance
+  (three) — the real delivery code needs single-instance
+  discipline (e.g. only the instance attached to the parent
+  session fires).
+- **P4 — PASS.** `panel.open("orc-probe")` returned true and the
+  panel rendered (the user saw it — and then had to hunt for how
+  to close it; panels take focus, Esc goes to the focused scope).
+  Also fired once per TUI instance — same discipline note.
+
+## Prior art noted Dec 9: `/btw`
+
+OpenCode ships a native side-question command: `/btw <question>`
+answers from the session's context on the session's current model,
+in a hidden fork, rendered in a dialog, never added to the
+transcript. It solves the transcript-pollution half natively for
+questions *about the conversation*. It does not solve decision
+33's cost half: a standalone question through `/btw` pays the
+frontier model with the full history attached. The split stands:
+context-needing questions are `/btw`'s (and the standalone test's
+veto already excludes them from side quests); standalone
+questions are the side sessions'. `/btw` is also user-invoked and
+synchronous; side quests are router-initiated and background.
