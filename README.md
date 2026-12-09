@@ -104,6 +104,8 @@ Verify any time with `./install.sh --check` (shim current, key
 resolvable, capture deps and browser present). At runtime, check
 the central log at `~/.local/share/budi-orc/budi-orc-YYYY-MM.log`
 for `budi-orc loaded; jev=live (shadow mode)` and route lines.
+Browse it with `node tools/log-viewer/serve.mjs`, or open
+`tools/log-viewer/index.html` and drop the log file on the page.
 
 ## Layout
 
@@ -120,6 +122,7 @@ tools/
   verify-models.py     # check every configured slug against the live catalog
   capture/             # visual capture sidecar (Node + playwright-core)
   shadow-review/       # the review CLI (decision 22)
+  log-viewer/          # local HTML browser for the central log
 plans/                 # the plan, subtask records, and backlog
 install.sh             # the installer above
 ```
