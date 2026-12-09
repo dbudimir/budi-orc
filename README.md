@@ -55,7 +55,7 @@ installs, visual capture, how the shim works) are in
 
 ## What it does
 
-### Per-prompt routing
+### <img src="assets/icons/branch.png" width="18" alt="" /> Per-prompt routing
 
 Deterministic rules classify each prompt
 (explicit `@agent` mentions and phrases win first; small edits go
@@ -71,13 +71,13 @@ rule wins. Disagreements feed the shadow review (below), and
 promotion out of shadow is a deliberate, per-question-type,
 human decision — never automatic.
 
-### Session continuity
+### <img src="assets/icons/chain.png" width="18" alt="" /> Session continuity
 
 Follow-ups stay on the same task, model,
 and tool catalog. On genuine ambiguity the plugin *asks you*
 (continue vs. new task) instead of guessing.
 
-### Cache discipline
+### <img src="assets/icons/cabinet.png" width="18" alt="" /> Cache discipline
 
 The tool catalog is locked per phase and
 config changes apply only at clean boundaries — a tier pick
@@ -90,7 +90,7 @@ Per-phase tool bundles with a fail-open ladder; spec quality
 gating before execution; diff-based choice of verification depth;
 a 3-round loop cap that asks before continuing.
 
-### Visual capture for the user
+### <img src="assets/icons/camera.png" width="18" alt="" /> Visual capture for the user
 
 UI work can capture a screenshot
 / video of the result for *your* verification — with your
@@ -117,7 +117,7 @@ indicator hides, leaving OpenCode's default footer. The state
 persists in `~/.local/share/budi-orc/settings.json`;
 `BUDI_ORC_DISABLED=1` forces off for a process (decision 31).
 
-### Footer indicator
+### <img src="assets/icons/tag.png" width="18" alt="" /> Footer indicator
 
 The TUI footer shows `⬢ orc` while the
 plugin is loaded; in a session it shows the active task's tier and
