@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test"
-import { applyTierPick, formatTierSummary, parseOrcArgs, parseTierArg, resolvePoolPick, type ModelsConfig } from "./tiers"
+import { applyTierPick, formatTierSummary, modelsForTurn, parseOrcArgs, parseTierArg, resolvePoolPick, type ModelsConfig } from "./tiers"
 
 const models: ModelsConfig = {
   tiers: {
@@ -31,6 +31,23 @@ describe("decision 20: /tier logic", () => {
     if (!bad.ok) expect(bad.reason).toContain("not in the scout pool")
     // original config untouched
     expect(models.tiers.scout.active).toBe("deepseek/deepseek-v4.1-flash")
+  })
+})
+
+describe("decision 32: tier picks land at the next task boundary", () => {
+  const picked: ModelsConfig = {
+    tiers: { ...models.tiers, frontier: { ...models.tiers.frontier, active: "google/gemini-4-neon" } },
+  }
+  test("a new-task turn resolves from the live config (the pick lands)", () => {
+    expect(modelsForTurn(models, picked, true)).toBe(picked)
+    expect(modelsForTurn(models, picked, true).tiers.frontier.active).toBe("google/gemini-4-neon")
+  })
+  test("continuations and phase advances keep the session snapshot", () => {
+    expect(modelsForTurn(models, picked, false)).toBe(models)
+    expect(modelsForTurn(models, picked, false).tiers.frontier.active).toBe("anthropic/claude-opus-5.5")
+  })
+  test("no pick since the snapshot: both choices are the same config", () => {
+    expect(modelsForTurn(models, models, true)).toBe(models)
   })
 })
 

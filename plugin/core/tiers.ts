@@ -81,6 +81,21 @@ export function parseOrcArgs(text: string): OrcArgs {
   return { kind: "status" }
 }
 
+/**
+ * Which models config a turn resolves its tier from (decision 32):
+ * the session's snapshot — UNLESS the turn begins a new task, in
+ * which case the live config, so an /orc tier pick lands at the
+ * next task boundary instead of only in brand-new sessions (the
+ * field-harvest defect: a frontier pick sat unused for the life of
+ * the session that made it). Continuations and phase advances pass
+ * beginsNewTask=false and keep the snapshot the task started with:
+ * cache discipline is about mid-task churn, and a new task pays a
+ * fresh context build anyway.
+ */
+export function modelsForTurn(snapshot: ModelsConfig, current: ModelsConfig, beginsNewTask: boolean): ModelsConfig {
+  return beginsNewTask ? current : snapshot
+}
+
 export function formatTierDetail(models: ModelsConfig, tier: string): string {
   const t = models.tiers[tier]
   if (!t) return `${tier}: (not configured)`
@@ -95,7 +110,7 @@ export const ORC_USAGE = [
   "  /orc tier <tier> <model>          set the tier's active model from its pool",
   "  /orc off                          turn orc off — prompts pass through untouched",
   "  /orc on                           turn orc back on",
-  "Picks apply to NEW sessions (cache discipline) and write config/models.json.",
+  "Picks write config/models.json and apply from your next task (decision 32).",
 ].join("\n")
 
 export function applyTierPick(models: ModelsConfig, tier: string, slug: string): TierPickResult {

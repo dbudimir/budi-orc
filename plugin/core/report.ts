@@ -9,6 +9,10 @@ export interface UsageEvent {
   cacheRead: number
   cacheWrite: number
   cost: number
+  /** The model that served the step, when known (decision 32
+   *  companion: cost lines must name it — the harvest analysis had
+   *  to infer attribution because they did not). */
+  model?: string
 }
 
 export function formatCostLine(u: UsageEvent, model?: string): string {

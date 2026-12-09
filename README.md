@@ -43,7 +43,8 @@ down the work.
 - **The `/orc` command.** `/orc` shows status and tiers;
   `/orc tier scout haiku` sets a tier's active model from its pool
   (full slug or a unique part of one). Picks write
-  `config/models.json` and apply to new sessions. (It replaces the
+  `config/models.json` and apply from your next task in the
+  current session, and to new sessions (decision 32). (It replaces the
   original form-based `/tier` picker: the 2.4.5 TUI never rendered
   those forms — decision 23.) `/orc off` / `/orc on` switch the
   whole plugin: while off, prompts pass through untouched (no
