@@ -188,7 +188,3 @@ assets/
 plans/                 # the plan, subtask records, and backlog
 install.sh             # the installer above
 ```
-
-The legacy v0 agent kit (`config/agents/`, `config/opencode.json`)
-predates the plugin and is kept for reference only — the installer
-no longer uses it.
