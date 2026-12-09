@@ -84,15 +84,13 @@ mechanisms, one per problem:
      count), never for a result the user is already looking at,
      and only from the TUI half — the server plugin's context has
      no toast surface (probed, Dec 7–8).
-   - **Beyond the terminal (opt-in, off by default):** the same
-     types define an Attention surface — OS notification plus a
-     named sound (the sound list literally includes
-     `subagent_done`) with focus-aware skip semantics. For a user
-     who fires a side quest and switches apps, that's the channel
-     that reaches them. Proposed as a config posture, never the
-     default: notification fatigue is a real cost and the skip
-     reasons (`attention_disabled`, `blurred`, `focused`) mean
-     delivery is best-effort by design.
+   - **Explicitly out of scope: OS-level notifications.** The
+     same types define an Attention surface (OS notification +
+     named sounds), and it is excluded by the user's decision
+     (Dec 8): all side-quest delivery stays inside the terminal —
+     badge, toast, panel. If the user has switched apps, the
+     result simply waits; it does not chase them. Do not revive
+     this without the user reopening it.
    - **Delivery posture is config** (`sideQuests.notify`):
      `badge` (footer only) · `toast` (badge + toast; proposed
      default) · `panel` (badge + toast + `ui.panel.open` with the
@@ -144,12 +142,12 @@ instead of vanishing.
   panel slots render poorly: footer badge + `/orc side` readout
   on demand — the answer waits in the store instead of the
   sidebar; economics unchanged.
-- Toast/attention *runtime behavior* (the APIs are confirmed in
-  the 2.4.5 types; what needs a live probe is behavior): does
+- Toast *runtime behavior* (the API is confirmed in the 2.4.5
+  types; what needs a live probe is behavior): does
   `ui.toast.show` render when fired from a store-watcher callback
-  outside any turn, does the sessionID toast really offer
-  navigation when the family isn't open, and do the attention
-  skip semantics behave as typed. Probe from the TUI half only.
+  outside any turn, and does the sessionID toast really offer
+  navigation when the family isn't open. Probe from the TUI half
+  only.
 
 ## Mechanism 2 — hysteresis for the switches that remain
 
