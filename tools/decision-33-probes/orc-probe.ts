@@ -1,4 +1,4 @@
-// orc-probe — decision 33 feasibility probe P1 (server half).
+// orc-probe — decision 33 feasibility probe P1 (server half), round 2.
 //
 // Question: can a plugin, from inside its own prompt hook, create a
 // session in the same project, pin a model on it, prompt it, read
@@ -6,6 +6,18 @@
 // The 2.4.5 types say the surface exists (SessionDomain includes
 // create / prompt / get / list / remove / wait / interrupt); this
 // probe learns the runtime shapes and whether the round trip works.
+//
+// Round 1 (Dec 9, live) proved create/prompt/wait/remove and the
+// shapes, but left two questions this round answers:
+//   a) Where does the child's answer TEXT live? (Round 1's
+//      "answer-read=prompt return" was a false positive — the prompt
+//      return echoes the user message, token included.) This round
+//      captures the session.text.* / message.content events.
+//   b) Does the model pin stick? Round 1's child read back as
+//      Sonnet, not the pinned DeepSeek — router override vs pin
+//      semantics. This round reads the child's model right after
+//      the pin, before the prompt; run it once normally and once
+//      with /orc off to separate the two explanations.
 //
 // Inert unless a prompt contains the magic string "orc-probe: spawn".
 // Everything is logged to ~/.local/share/budi-orc/probe.log.
@@ -95,15 +107,31 @@ async function runSpawnProbe(ctx: any, parentID: string) {
     return
   }
 
-  // Watch the child's step-ended events (same stream the adapter uses).
+  // Watch the child's events — step ends plus the text-bearing types
+  // (round 2's answer channel). Accumulate any string payload fields
+  // so the child's answer text can be reconstructed and checked.
   const stepEnds: any[] = []
+  let capturedText = ""
+  const seenTypes = new Set<string>()
   try {
-    const stream = await ctx.event.subscribe({ types: ["session.step.ended"] })
+    const stream = await ctx.event.subscribe({
+      types: ["session.step.ended", "session.text.delta", "session.text.ended", "session.message.content.updated"],
+    })
     void (async () => {
       for await (const event of stream as any) {
-        if (event?.data?.sessionID === childID) {
-          stepEnds.push(event.data)
-          log(`child step ended: finish=${event.data?.finish} ${shape(event.data)}`)
+        const d = event?.data
+        if (d?.sessionID !== childID) continue
+        const type = event?.type ?? d?.type ?? "?"
+        if (!seenTypes.has(type)) {
+          seenTypes.add(type)
+          log(`child event ${type} (first): ${shape(d)} :: ${snippet(d)}`)
+        }
+        if (type === "session.step.ended") {
+          stepEnds.push(d)
+          log(`child step ended: finish=${d?.finish} ${shape(d)}`)
+        }
+        for (const key of ["text", "delta", "content", "part"]) {
+          if (typeof d?.[key] === "string") capturedText += d[key]
         }
       }
     })()
@@ -111,7 +139,9 @@ async function runSpawnProbe(ctx: any, parentID: string) {
     log(`event subscribe failed: ${String(e).slice(0, 140)}`)
   }
 
-  // 2) Pin a cheap model on the child (adapter's known-good shape).
+  // 2) Pin a cheap model on the child (adapter's known-good shape),
+  // then read the child back BEFORE prompting: separates "the pin
+  // never landed" from "something re-pinned during the turn".
   try {
     await ctx.session.switchModel({
       sessionID: childID,
@@ -120,6 +150,13 @@ async function runSpawnProbe(ctx: any, parentID: string) {
     log(`switchModel(child, deepseek-v4.1-flash) ok at ${el()}`)
   } catch (e) {
     log(`switchModel(child) failed: ${String(e).slice(0, 180)}`)
+  }
+  try {
+    const pre: any = await ctx.session.get({ sessionID: childID })
+    const m = (pre?.data ?? pre)?.model
+    log(`child model after pin, pre-prompt: ${m?.id ?? "?"} (provider ${m?.providerID ?? "?"})`)
+  } catch (e) {
+    log(`pre-prompt get failed: ${String(e).slice(0, 140)}`)
   }
 
   // 3) Prompt the child. Try the plausible payload shapes in order.
@@ -135,7 +172,9 @@ async function runSpawnProbe(ctx: any, parentID: string) {
       promptReturn = await ctx.session.prompt(args)
       log(`prompt ${name} ok at ${el()}: ${shape(promptReturn?.data ?? promptReturn)} :: ${snippet(promptReturn?.data ?? promptReturn)}`)
       promptOk = true
-      if (containsToken(promptReturn)) answerFound = "prompt return"
+      // NOTE: the prompt return is the accepted USER message — it
+      // echoes the question (token included). It is NOT the answer;
+      // round 1's token check here was a false positive.
       break
     } catch (e) {
       log(`prompt ${name} failed: ${String(e).slice(0, 160)}`)
@@ -167,6 +206,8 @@ async function runSpawnProbe(ctx: any, parentID: string) {
     log(`get failed: ${String(e).slice(0, 160)}`)
   }
   if (answerFound === "NOT FOUND" && stepEnds.some((d) => containsToken(d))) answerFound = "step-ended event"
+  if (capturedText.includes(TOKEN)) answerFound = "event text"
+  log(`captured child text (${capturedText.length} chars): ${capturedText.slice(0, 200)}`)
 
   // 6) Clean up.
   try {
