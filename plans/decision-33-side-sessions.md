@@ -62,13 +62,28 @@ mechanisms, one per problem:
    pinned model, its cache untouched — no switch out, no switch
    back, no TTL roulette. The side session pays its own small
    context at scout rates.
-4. **Report.** On completion (the plugin already subscribes to
-   `session.step.ended` for all sessions), the final answer is
-   stored in the central store and surfaced in the main session as
-   a readout-style notice between turns: the question, the answer
-   (in full when short), the cost, and the label "answered from a
-   fresh context — it did not see this session's history", so the
-   user can judge its weight.
+4. **Report — delivery is layered** (refined Dec 8, after the
+   user asked where the answer actually appears; the naive
+   channel is wrong for this — see below):
+   - **Arrival signal:** the result lands in the central store;
+     the TUI half already watches that directory, so the footer
+     flips to `⬢ orc · side result ready` the moment it completes.
+     Free, visible even while the user is idle, touches nothing.
+   - **The digest lives in the sidebar:** the TUI half renders
+     the pending result (question, digest of the answer, cost,
+     and the label "answered from a fresh context — it did not
+     see this session's history") in a sidebar/panel slot from
+     the store. Visible and persistent, and — the point — it is
+     not a session message, so it costs no context until admitted.
+   - **Full text on demand:** `/orc side` prints the complete
+     answer into the transcript via the readout channel, when the
+     user asks for it there.
+   Why not auto-deliver via the readout (the `/orc` channel)? It
+   is a *waking* synthetic: the frontier model must generate the
+   repeat (a paid frontier turn per result), and the repeated text
+   becomes a transcript message — silently admitting the answer
+   into context and voiding the admission gate in step 5. The
+   readout stays what it is good at: small, user-invoked output.
 5. **Admit — user-gated.** Nothing enters the frontier context
    automatically. `/orc use` (or an equivalent affirmation) prepends
    the digest to the user's next prompt as a visible context block
@@ -87,11 +102,12 @@ instead of vanishing.
   the harness does it over HTTP — the in-plugin client shape needs
   one probe).
 - Reading a child session's final assistant message.
-- Surfacing a notice in the main session *between* turns (the
-  readout channel is proven per-invocation; unprompted delivery is
-  the open bit). Fallback if unprompted notices don't land: hold
-  results and attach them to the user's next prompt as a note —
-  slightly later, same economics.
+- Sidebar/panel slot rendering from the TUI half (footer slots
+  are proven by the indicator; `sidebar.content` /
+  `session.panel` claims are not yet exercised). Fallback if the
+  panel slots render poorly: footer badge + `/orc side` readout
+  on demand — the answer waits in the store instead of the
+  sidebar; economics unchanged.
 
 ## Mechanism 2 — hysteresis for the switches that remain
 
