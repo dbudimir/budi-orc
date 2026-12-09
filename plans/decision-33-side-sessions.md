@@ -69,6 +69,36 @@ mechanisms, one per problem:
      the TUI half already watches that directory, so the footer
      flips to `⬢ orc · side result ready` the moment it completes.
      Free, visible even while the user is idle, touches nothing.
+   - **Arrival toast (explored Dec 8 against the pinned 2.4.5
+     type definitions — confirmed, not speculative):** the TUI
+     context exposes `ui.toast.show({title?, message, variant?,
+     duration?, sessionID?})`. The TUI half fires it from the same
+     store watcher when a side result completes: message is a
+     pointer, never content — "Side result ready" plus the
+     question's first few words — variant `success`, duration
+     ~5s. The `sessionID` option matters for the multi-session
+     case: a toast tied to a session whose family isn't open
+     offers to open it, so a result lands in front of the user
+     even if they've switched sessions. Rules: one toast per
+     completion batch (results landing together collapse into a
+     count), never for a result the user is already looking at,
+     and only from the TUI half — the server plugin's context has
+     no toast surface (probed, Dec 7–8).
+   - **Beyond the terminal (opt-in, off by default):** the same
+     types define an Attention surface — OS notification plus a
+     named sound (the sound list literally includes
+     `subagent_done`) with focus-aware skip semantics. For a user
+     who fires a side quest and switches apps, that's the channel
+     that reaches them. Proposed as a config posture, never the
+     default: notification fatigue is a real cost and the skip
+     reasons (`attention_disabled`, `blurred`, `focused`) mean
+     delivery is best-effort by design.
+   - **Delivery posture is config** (`sideQuests.notify`):
+     `badge` (footer only) · `toast` (badge + toast; proposed
+     default) · `panel` (badge + toast + `ui.panel.open` with the
+     digest — the types expose a sanctioned panel-open; it is
+     the assertive option for users who want the result in front
+     of them, and it stays opt-in because it opens UI).
    - **The digest lives in the sidebar:** the TUI half renders
      the pending result (question, digest of the answer, cost,
      and the label "answered from a fresh context — it did not
@@ -110,13 +140,16 @@ instead of vanishing.
 - Reading a child session's final assistant message.
 - Sidebar/panel slot rendering from the TUI half (footer slots
   are proven by the indicator; `sidebar.content` /
-  `session.panel` claims are not yet exercised), plus whether
-  the TUI half can observe sidebar visibility or raise a toast
-  (the TUI context exposes a toast surface; a transient "side
-  result ready" nudge is the only sanctioned interruption, and
-  only if it exists). Fallback if the panel slots render poorly:
-  footer badge + `/orc side` readout on demand — the answer
-  waits in the store instead of the sidebar; economics unchanged.
+  `session.panel` claims are not yet exercised). Fallback if the
+  panel slots render poorly: footer badge + `/orc side` readout
+  on demand — the answer waits in the store instead of the
+  sidebar; economics unchanged.
+- Toast/attention *runtime behavior* (the APIs are confirmed in
+  the 2.4.5 types; what needs a live probe is behavior): does
+  `ui.toast.show` render when fired from a store-watcher callback
+  outside any turn, does the sessionID toast really offer
+  navigation when the family isn't open, and do the attention
+  skip semantics behave as typed. Probe from the TUI half only.
 
 ## Mechanism 2 — hysteresis for the switches that remain
 
