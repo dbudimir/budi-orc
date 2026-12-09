@@ -159,13 +159,17 @@ rule alone.
 
 - **Trigger posture for v1:** announce-and-fire (the house default
   since decision 24), or ask-first until trust is established?
-  *(Explained to the user Dec 8; awaiting his pick.)*
+  **RESOLVED Dec 8: announce-and-fire** — the user's pick. The
+  spawn is the cheap, reversible step; admission stays gated.
 - **Jev question 4** vs a cheaper heuristic for standalone (prompt
   references session state or not)? **RESOLVED Dec 8: Jev question
   4** — the user's call ("a jev question is fine its cheap").
 - **`/orc use` vs natural language** ("use that") for admission —
   the command is deterministic; the phrase is nicer. Both?
-  *(Explained Dec 8; awaiting his pick.)*
+  **RESOLVED Dec 8: both** — the user's pick. The command is the
+  guaranteed path; a narrow prompt-start phrase ("use that", "use
+  the side result") is the convenience path, armed only while a
+  side result is actually pending.
 - **Parallel mode** (main prompt ALSO dispatches while a side
   session researches a sub-question): excluded from v1 — detached
   only. **PARKED Dec 8 at the user's direction** ("don't lose
