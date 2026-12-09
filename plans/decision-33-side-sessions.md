@@ -159,12 +159,15 @@ rule alone.
 
 - **Trigger posture for v1:** announce-and-fire (the house default
   since decision 24), or ask-first until trust is established?
+  *(Explained to the user Dec 8; awaiting his pick.)*
 - **Jev question 4** vs a cheaper heuristic for standalone (prompt
-  references session state or not)? Jev is ~$0.00004/call — the
-  heuristic saves almost nothing and misjudges more; proposal says
-  Jev, but it's your call.
+  references session state or not)? **RESOLVED Dec 8: Jev question
+  4** — the user's call ("a jev question is fine its cheap").
 - **`/orc use` vs natural language** ("use that") for admission —
   the command is deterministic; the phrase is nicer. Both?
+  *(Explained Dec 8; awaiting his pick.)*
 - **Parallel mode** (main prompt ALSO dispatches while a side
   session researches a sub-question): excluded from v1 — detached
-  only. Confirm that's the right scope.
+  only. **PARKED Dec 8 at the user's direction** ("don't lose
+  track of this but we will follow up") — tracked here as the
+  first v2 candidate, to revisit once v1 has field data.
