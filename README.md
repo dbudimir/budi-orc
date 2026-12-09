@@ -1,26 +1,14 @@
-<table>
-<tr>
-<td valign="top">
+# <img src="assets/orc.png" width="52" alt="Orc — a pixel-art orc, in the 1-bit style of 1984" /> Orc
 
-<h1>Orc</h1>
+**Every prompt on the right model — automatically.**
 
-<p><strong>Every prompt on the right model — automatically.</strong></p>
+A multi-model orchestration plugin for **OpenCode**: deterministic
+rules route the obvious calls, TypeSafe's **Jev** decision model
+(via **OpenRouter**) judges the close ones, and models stay pinned
+per tier — cheap models scout, a workhorse executes, frontier
+models plan. You never pick a model by hand.
 
-<p>A multi-model orchestration plugin for <strong>OpenCode</strong>:
-deterministic rules route the obvious calls, TypeSafe's
-<strong>Jev</strong> decision model (via <strong>OpenRouter</strong>)
-judges the close ones, and models stay pinned per tier — cheap
-models scout, a workhorse executes, frontier models plan. You
-never pick a model by hand.</p>
-
-<p><sub>FOR: OPENCODE 2.4.5 &nbsp;·&nbsp; OPENROUTER &nbsp;·&nbsp; JEV</sub></p>
-
-</td>
-<td valign="top" width="210">
-<img src="assets/orc.png" width="200" alt="Orc — a pixel-art orc, in the 1-bit style of 1984" />
-</td>
-</tr>
-</table>
+<sub>FOR: OPENCODE 2.4.5 · OPENROUTER · JEV</sub>
 
 ```text
 ┌────────────────────────────────────────────────────┐
@@ -36,7 +24,7 @@ never pick a model by hand.</p>
 and the full decisions log; [plans/](plans/) holds the build
 records and design proposals.
 
-## ■ Quickstart
+## <img src="assets/icons/signpost.png" width="26" alt="" /> Quickstart
 
 ```bash
 git clone https://github.com/dbudimir/budi-orc
@@ -53,14 +41,14 @@ verifies the install at any time; the details (per-project
 installs, visual capture, how the shim works) are in
 [Install](#install) below.
 
-## ■ What it does
+## What it does
 
 - **Per-prompt routing.** Deterministic rules classify each prompt
   (explicit `@agent` mentions and phrases win first; small edits go
   to the workhorse, questions to the scout, design work to the
   frontier). Models are pinned per tier in `config/models.json` —
   the router chooses the *tier*, never a cheaper substitute model.
-- **Jev in shadow mode.** Every non-explicit prompt also goes to
+- <img src="assets/icons/eye.png" width="18" alt="" /> **Jev in shadow mode.** Every non-explicit prompt also goes to
   Jev; its answers are logged next to the rule's decision, and the
   rule wins. Disagreements feed the shadow review (below), and
   promotion out of shadow is a deliberate, per-question-type,
@@ -72,17 +60,17 @@ installs, visual capture, how the shim works) are in
   config changes apply only at clean boundaries — a tier pick
   lands at your next task, never mid-task — because mid-session
   catalog changes cost ~12× a turn in cache rebuilds (measured).
-- **Tool pruning, plan gate, verification triage, loop guard.**
+- <img src="assets/icons/wrench.png" width="18" alt="" /> **Tool pruning, plan gate, verification triage, loop guard.**
   Per-phase tool bundles with a fail-open ladder; spec quality
   gating before execution; diff-based choice of verification depth;
   a 3-round loop cap that asks before continuing.
 - **Visual capture for the user.** UI work can capture a screenshot
   / video of the result for *your* verification — with your
   approval first; no automated designer loop unless you approve one.
-- **Cost visibility.** Every model step logs a cost line; every
+- <img src="assets/icons/coins.png" width="18" alt="" /> **Cost visibility.** Every model step logs a cost line; every
   completed task gets a report (route chain, catalog, visual
   outcome, cost) under `~/.local/share/budi-orc/reports/`.
-- **The `/orc` command.** `/orc` shows status and tiers;
+- <img src="assets/icons/prompt.png" width="18" alt="" /> **The `/orc` command.** `/orc` shows status and tiers;
   `/orc tier scout haiku` sets a tier's active model from its pool
   (full slug or a unique part of one). Picks write
   `config/models.json` and apply from your next task in the
