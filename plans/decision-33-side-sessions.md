@@ -75,6 +75,12 @@ mechanisms, one per problem:
      see this session's history") in a sidebar/panel slot from
      the store. Visible and persistent, and — the point — it is
      not a session message, so it costs no context until admitted.
+     If the user has the sidebar hidden, the digest is hidden
+     with it — a slot claim renders inside its region and does
+     not force the region open, and the design treats forcing it
+     open as hostile. The footer badge is the guaranteed-visible
+     layer; the digest waits in the store (sidebar when opened,
+     `/orc side` on demand) for as long as needed.
    - **Full text on demand:** `/orc side` prints the complete
      answer into the transcript via the readout channel, when the
      user asks for it there.
@@ -104,10 +110,13 @@ instead of vanishing.
 - Reading a child session's final assistant message.
 - Sidebar/panel slot rendering from the TUI half (footer slots
   are proven by the indicator; `sidebar.content` /
-  `session.panel` claims are not yet exercised). Fallback if the
-  panel slots render poorly: footer badge + `/orc side` readout
-  on demand — the answer waits in the store instead of the
-  sidebar; economics unchanged.
+  `session.panel` claims are not yet exercised), plus whether
+  the TUI half can observe sidebar visibility or raise a toast
+  (the TUI context exposes a toast surface; a transient "side
+  result ready" nudge is the only sanctioned interruption, and
+  only if it exists). Fallback if the panel slots render poorly:
+  footer badge + `/orc side` readout on demand — the answer
+  waits in the store instead of the sidebar; economics unchanged.
 
 ## Mechanism 2 — hysteresis for the switches that remain
 
