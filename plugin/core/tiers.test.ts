@@ -43,6 +43,9 @@ describe("decision 23: /orc parsing and pool resolution", () => {
     expect(parseOrcArgs("tier scout anthropic/claude-haiku-5.5")).toEqual({ kind: "tier-set", tier: "scout", query: "anthropic/claude-haiku-5.5" })
     expect(parseOrcArgs("tier scout haiku")).toEqual({ kind: "tier-set", tier: "scout", query: "haiku" })
     expect(parseOrcArgs("tier scout claude haiku")).toEqual({ kind: "tier-set", tier: "scout", query: "claude-haiku" })
+    expect(parseOrcArgs("off")).toEqual({ kind: "off" })
+    expect(parseOrcArgs("/orc off")).toEqual({ kind: "off" })
+    expect(parseOrcArgs("on")).toEqual({ kind: "on" })
   })
   test("resolvePoolPick: exact, unique substring, ambiguous, absent", () => {
     expect(resolvePoolPick(models, "scout", "anthropic/claude-haiku-5.5")).toEqual({ ok: true, slug: "anthropic/claude-haiku-5.5" })

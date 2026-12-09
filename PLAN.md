@@ -416,3 +416,26 @@ platform already has. They become settings, verified once during setup:
     detour pattern ever appears (meaning some change has
     revived per-prompt switching and decision 30 needs
     re-review).
+31. **An on/off switch: /orc off, /orc on** (Dec 8, 2026,
+    the user's ask — until now the only way to disable orc
+    was deleting the install shim). The state persists in
+    the central store (settings.json, core/settings.ts) and
+    takes effect on the next prompt without a restart. While
+    off, the prompt pipeline is a pure pass-through: no
+    routing, no Jev call (no Jev spend), no model switch, no
+    announced notes, no catalog lock, prompt text not even
+    logged — plain OpenCode. /orc commands keep working
+    while off (status shows the state; tier picks still
+    apply, taking effect when orc is back on). The TUI half
+    watches the same file and, while off, renders nothing —
+    the footer is exactly OpenCode's default (the user's
+    call, over an "orc · off" label). BUDI_ORC_DISABLED=1
+    forces off for a process (scripts, CI); /orc on cannot
+    override it and the readout says why. Missing or corrupt
+    settings default to ON — off is always a deliberate,
+    readable choice. Toggling off mid-task leaves the active
+    task open in the store; re-enabling resumes continuity
+    against it. (The switch-economics proposal drafted
+    earlier on Dec 8 under the working number 31 is
+    renumbered decision 32; it remains a proposal awaiting
+    the user's go.)
